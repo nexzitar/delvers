@@ -1,5 +1,6 @@
 extends Control
 
+const Lettering = preload("res://scripts/camp/camp_lettering.gd")
 const CAMP_SCENE = "res://scenes/camp/camp.tscn"
 
 @onready var stage = $Stage
@@ -10,6 +11,7 @@ var _last_sway_direction := 0
 var _transitioning := false
 
 func _ready():
+	Lettering.menu($UI)
 	UiSounds.wire_buttons(self)
 
 func _process(delta):

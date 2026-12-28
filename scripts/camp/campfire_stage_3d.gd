@@ -36,8 +36,6 @@ class CampCamera extends OrbitCamera:
 	func fade_foreground(node: MeshInstance3D):
 		var mat: StandardMaterial3D = node.get_active_material(0)
 		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		mat.distance_fade_min_distance = 3.4
-		mat.distance_fade_max_distance = 4.3
 		_scenery.append(mat)
 
 	func _refresh():
@@ -47,9 +45,12 @@ class CampCamera extends OrbitCamera:
 		if k > 0.0:
 			position += (position - target).normalized() * k * 0.89
 			look_at(target - Vector3.UP * k * 0.64)
+		update_foreground(target)
+
+	func update_foreground(focus: Vector3):
 		# Dissolve only foreground scenery. Keep the seats, party and flame
 		# independent of the orbit angle and the user's zoom.
-		var cutoff := maxf(0.25, position.distance_to(target) - 2.1)
+		var cutoff := maxf(0.25, position.distance_to(focus) - 2.1)
 		for mat in _scenery:
 			mat.distance_fade_min_distance = cutoff
 			mat.distance_fade_max_distance = cutoff + 0.9
@@ -104,6 +105,8 @@ func apply_framing(which: String):
 		camera.target = preset.look
 		camera.orbit_button = MOUSE_BUTTON_RIGHT
 		camera.adopt_current()
+	else:
+		camera.update_foreground(preset.look)
 
 ## Fade the sign in parallel with the entire move. The destination scene
 ## resumes input after the tween finishes and the camera is back in a tree.
@@ -116,7 +119,9 @@ func transition_to_camp(duration: float) -> Tween:
 	var start_look = _camera_preset("menu").look
 	tween.tween_method(
 		func(k):
-			camera.look_at(start_look.lerp(end.look, k)),
+			var focus: Vector3 = start_look.lerp(end.look, k)
+			camera.look_at(focus)
+			camera.update_foreground(focus),
 		0.0, 1.0, duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return tween
@@ -230,7 +235,7 @@ func _process(delta):
 		return
 
 	var mouse = get_viewport().get_mouse_position()
-	var hovered = _hit_test(mouse)
+	var hovered := -1 if get_viewport().gui_get_hovered_control() is BaseButton else _hit_test(mouse)
 	if hovered != _hovered:
 		_set_hover(_hovered, false)
 		_set_hover(hovered, true)

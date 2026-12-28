@@ -1,7 +1,8 @@
 extends Control
 
-## The camp between adventures. Upgrades and management will live
-## here later; for now the party rests until it embarks again.
+## The camp between adventures, including guild upgrades and hero loadouts.
+
+const Lettering = preload("res://scripts/camp/camp_lettering.gd")
 
 @onready var result_label = $UI/ResultLabel
 @onready var stage = $Stage
@@ -15,7 +16,9 @@ func take_stage(live_stage: CampfireStage3D):
 	move_child(live_stage, 0)
 
 func _ready():
+	var from_menu := not bool(stage.interactive)
 	stage.enter_camp()
+	Lettering.camp($UI)
 	# The campfire theme, from the real music pipeline - the old wav
 	# stays as the fallback and the menu keeps its own.
 	var camp_theme_path := "res://audio/music/camp_theme.mp3"
@@ -37,13 +40,20 @@ func _ready():
 	loadout.closed.connect(func(): stage.set_picking(true))
 
 	_add_guild_button()
+	if from_menu:
+		# Let the last part of the glide settle before the lettering fills in.
+		var reveal := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+		for item in $UI.get_children():
+			if item is Control:
+				item.modulate.a = 0.0
+				reveal.tween_property(item, "modulate:a", 1.0, 0.22)
 
 	# Arrivals outrank battle results: someone new sits by the fire.
 	if PlayerRoster.arrival_message != "":
 		result_label.visible = true
 		result_label.text = PlayerRoster.arrival_message
 		result_label.add_theme_color_override(
-			"font_color", Color(0.85, 0.7, 0.25)
+			"font_color", Color("ffdb86")
 		)
 		PlayerRoster.arrival_message = ""
 		return
@@ -57,12 +67,12 @@ func _ready():
 	if PlayerRoster.last_battle_won:
 		result_label.text = "The party returns victorious!"
 		result_label.add_theme_color_override(
-			"font_color", Color(0.85, 0.7, 0.25)
+			"font_color", Color("ffdb86")
 		)
 	else:
 		result_label.text = "The party limps back to camp..."
 		result_label.add_theme_color_override(
-			"font_color", Color(0.7, 0.25, 0.2)
+			"font_color", Color("ffa38a")
 		)
 
 func _on_hero_selected(hero_index):
@@ -101,6 +111,8 @@ func _add_guild_button():
 	btn.offset_bottom = 76
 	btn.pressed.connect(_on_guild_pressed)
 	btn.mouse_entered.connect(UiSounds.hover)
+	btn.add_theme_constant_override("outline_size", 4)
+	btn.add_theme_color_override("font_outline_color", Color("11111a"))
 	$UI.add_child(btn)
 
 func _on_guild_pressed():
