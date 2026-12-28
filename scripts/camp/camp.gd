@@ -7,7 +7,15 @@ extends Control
 @onready var stage = $Stage
 @onready var loadout = $HeroLoadout
 
+## Replace the uninitialised placeholder before it can build a second world.
+## Direct arrivals (e.g. from a delve) still create a fresh interactive Stage.
+func take_stage(live_stage: CampfireStage3D):
+	$Stage.free()
+	live_stage.reparent(self, false)
+	move_child(live_stage, 0)
+
 func _ready():
+	stage.enter_camp()
 	# The campfire theme, from the real music pipeline - the old wav
 	# stays as the fallback and the menu keeps its own.
 	var camp_theme_path := "res://audio/music/camp_theme.mp3"

@@ -5,9 +5,11 @@ extends Node
 ## empty frame (which would flash the clear color) in between.
 
 func change_scene(path: String):
+	change_to((load(path) as PackedScene).instantiate())
 
+## For a prepared scene that already owns nodes from the outgoing one.
+func change_to(next_scene: Node):
 	var tree = get_tree()
-	var next_scene = (load(path) as PackedScene).instantiate()
 
 	tree.root.add_child(next_scene)
 	tree.current_scene.queue_free()

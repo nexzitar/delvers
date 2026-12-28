@@ -42,10 +42,6 @@ func _on_enter_pressed():
 		return
 	_transitioning = true
 
-	# The party keeps their seats through the transition into camp,
-	# and the camera glides from the menu framing to the camp's.
-	PlayerRoster.keep_seating = true
-
 	var transition = stage.transition_to_camp(1.0)
 	transition.tween_property($UI/Logo, "modulate:a", 0.0, 0.7)
 	transition.tween_property(hanging_sign, "modulate:a", 0.0, 0.7)
@@ -53,10 +49,14 @@ func _on_enter_pressed():
 
 	await transition.finished
 
-	SceneFlow.change_scene(CAMP_SCENE)
+	var camp = load(CAMP_SCENE).instantiate()
+	camp.take_stage(stage)
+	SceneFlow.change_to(camp)
 
 func _on_settings_pressed():
-	$UI/SettingsPanel.open()
+	if not _transitioning:
+		$UI/SettingsPanel.open()
 
 func _on_exit_pressed():
-	get_tree().quit()
+	if not _transitioning:
+		get_tree().quit()

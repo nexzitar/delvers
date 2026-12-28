@@ -62,8 +62,8 @@ func apply_framing(which: String):
 		camera.orbit_button = MOUSE_BUTTON_RIGHT
 		camera.adopt_current()
 
-## Menu -> camp: glide the camera to the camp framing (the party keeps
-## their seats via PlayerRoster.keep_seating).
+## Fade the sign in parallel with the entire move. The destination scene
+## resumes input after the tween finishes and the camera is back in a tree.
 func transition_to_camp(duration: float) -> Tween:
 	camera.enabled = false
 	var tween = create_tween().set_parallel(true)
@@ -75,13 +75,15 @@ func transition_to_camp(duration: float) -> Tween:
 			camera.look_at(start_look.lerp(CAMP_CAMERA.look, k)),
 		0.0, 1.0, duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.chain().tween_callback(func():
-		framing = "camp"
-		camera.enabled = true
-		camera.target = CAMP_CAMERA.look
-		camera.orbit_button = MOUSE_BUTTON_RIGHT
-		camera.adopt_current())
 	return tween
+
+func enter_camp():
+	if interactive:
+		return
+	interactive = true
+	apply_framing("camp")
+	for index in _seated:
+		_add_picker(index)
 
 # --- Party ---------------------------------------------------------------
 
@@ -147,21 +149,23 @@ func _spawn_seated(seat_name: String, seat_pos: Vector3, hero_index: int):
 	rig.position = seat_pos + Vector3(0, LOG_TOP - 0.06, 0)
 	rig.rotation.y = atan2(-seat_pos.x, -seat_pos.z)
 
-	var plate: Label = null
-	var ring: MeshInstance3D = null
-	if interactive:
-		plate = _make_nameplate(template.hero_name)
-		_plates_layer.add_child(plate)
-		ring = _make_hover_ring()
-		add_child(ring)
-		ring.position = Vector3(seat_pos.x, 0.02, seat_pos.z)
-
 	_seated[hero_index] = {
 		"seat_name": seat_name, "rig": rig,
 		"anchor": rig.position + Vector3(0, 0.75, 0),
-		"plate": plate, "ring": ring,
+		"plate": null, "ring": null,
 		"phase": randf() * 100.0,
 	}
+	if interactive:
+		_add_picker(hero_index)
+
+func _add_picker(index: int):
+	var record = _seated[index]
+	record.plate = _make_nameplate(PlayerRoster.heroes[index].hero_name)
+	_plates_layer.add_child(record.plate)
+	record.ring = _make_hover_ring()
+	add_child(record.ring)
+	var pos: Vector3 = record.rig.position
+	record.ring.position = Vector3(pos.x, 0.02, pos.z)
 
 func _make_nameplate(text: String) -> Label:
 	var plate := Label.new()
