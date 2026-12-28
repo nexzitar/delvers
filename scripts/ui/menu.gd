@@ -1,7 +1,8 @@
 extends Control
 
 const Lettering = preload("res://scripts/camp/camp_lettering.gd")
-const CAMP_SCENE = "res://scenes/camp/camp.tscn"
+# Load the camp UI with the menu to keep the handoff clear of that disk read.
+const CAMP_SCENE = preload("res://scenes/camp/camp.tscn")
 
 @onready var stage = $Stage
 @onready var hanging_sign = $UI/HangingSign
@@ -51,7 +52,7 @@ func _on_enter_pressed():
 
 	await transition.finished
 
-	var camp = load(CAMP_SCENE).instantiate()
+	var camp = CAMP_SCENE.instantiate()
 	camp.take_stage(stage)
 	SceneFlow.change_to(camp)
 

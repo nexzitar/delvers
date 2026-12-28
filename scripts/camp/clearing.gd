@@ -121,8 +121,12 @@ func _undergrowth():
 func _forest(parent: Node3D):
 	# Increasingly blue silhouettes beyond the reach of the fire. The back
 	# two ridges are low enough to reveal the sky down the trail.
-	var horizon := Batch.new()
+	# The far peaks sit outside the orbit. They never need a foreground
+	# fade, so let the depth buffer reject covered pixels on those ridges.
+	var near_trees := Batch.new()
+	var far_trees := Batch.new()
 	for layer in 4:
+		var horizon := near_trees if layer < 2 else far_trees
 		var n: int = [38, 69, 97, 144][layer]
 		var ink: Color = [Color("0a1420"), Color("112338"), Color("1c354b"), Color("304764")][layer]
 		var radius: float = [8.4, 12.5, 18.0, 26.0][layer]
@@ -135,13 +139,13 @@ func _forest(parent: Node3D):
 				continue
 			var tint := ink.lightened(_rng.randf_range(0, 0.021))
 			if layer < 2:
-				horizon.pole(p - Vector3.UP * 0.12, p + Vector3.UP * height, 0.15, 0.038, tint.darkened(0.24), 5)
+				horizon.pole(p - Vector3.UP * 0.12, p + Vector3.UP * height, 0.15, 0.038, tint.darkened(0.24), 4, Color.TRANSPARENT, false)
 			var base := _rng.randf_range(0.12, 0.35) if layer < 2 else 0.03
 			for j in 4:
 				var width := (1.0 - j * 0.185) * _rng.randf_range(0.82, 1.3) * height * 0.184
 				var foot := p + Vector3.UP * height * (base + j * (1 - base) * 0.20)
 				var apex := foot + Vector3.UP * height * (0.32 if j < 3 else 0.4 * (1 - base))
-				_boughs(horizon, foot, apex, width, tint.darkened(0.1 * j))
+				_boughs(horizon, foot, apex, width, tint.darkened(0.1 * j), 12 if layer < 2 else 6)
 			if layer == 0:
 				var size := Vector3(1.6, _rng.randf_range(0.33, 1.1), 1.2)
 				horizon.stone(p, size, Color("07131e"), a)
@@ -155,7 +159,8 @@ func _forest(parent: Node3D):
 			var a := ridge[i]
 			var b := ridge[(i + 1) % ridge.size()]
 			horizon.quad(a, b, b - Vector3.UP * 12.0, a - Vector3.UP * 12.0, ink.darkened(0.06), -a)
-	parent.camera.fade_foreground(horizon.build(parent, "Timberline", true, true))
+	parent.camera.fade_foreground(near_trees.build(parent, "Timberline", true, true))
+	far_trees.build(parent, "Ridges", true)
 
 func _treeline():
 	# Large roots, leaning trunks and low saplings between the clearing
@@ -170,14 +175,14 @@ func _treeline():
 			continue
 		var offset := _radial(i * 1.52) * _rng.randf_range(0.1, 0.6)
 		var end := p + Vector3.UP * 5.8 + offset
-		_wood.pole(p, end, radius, radius * 0.56, bark, 8)
+		_wood.pole(p, end, radius, radius * 0.56, bark, 8, Color.TRANSPARENT, false)
 		for j in 6:
 			var toe := p + _radial(a + j) * radius * _rng.randf_range(1.7, 4.4)
-			_wood.pole(p + Vector3.UP * radius * 1.55, toe, radius * 0.73, 0.026, bark, 5)
+			_wood.pole(p + Vector3.UP * radius * 1.55, toe, radius * 0.73, 0.026, bark, 4, Color.TRANSPARENT, false)
 			var joint := p.lerp(end, 0.26 + 0.11 * j)
 			var branch := joint + _radial(i * 1.8 + j * 2.4) * (0.5 + 0.12 * j) + Vector3.UP * 0.32
 			_wood.pole(joint, branch, 0.074, 0.009, bark, 5)
-			_wood.pole(joint.lerp(branch, 0.6), branch + Vector3.UP * 0.42, 0.032, 0.008, bark, 5)
+			_wood.pole(joint.lerp(branch, 0.6), branch + Vector3.UP * 0.42, 0.032, 0.008, bark, 4, Color.TRANSPARENT, false)
 		_shade.shade(p, Vector3.RIGHT * 1.8, Vector3.BACK * 1.6)
 	for i in 68:
 		var a := _rng.randf() * TAU
@@ -186,7 +191,7 @@ func _treeline():
 		var tint := Color("153134").lightened(_rng.randf_range(0, 0.046))
 		if absf(p.x) < 1.37:
 			continue
-		_wood.pole(p, p + Vector3.UP * h, h * 0.042, 0.012, Color("201621"), 5)
+		_wood.pole(p, p + Vector3.UP * h, h * 0.042, 0.012, Color("201621"), 4, Color.TRANSPARENT, false)
 		for j in 3:
 			var foot := p + Vector3.UP * h * (0.17 + j * 0.215)
 			_boughs(_wood, foot, foot + Vector3.UP * h * 0.45, h * (0.32 - j * 0.071), tint)
@@ -205,13 +210,13 @@ func _treeline():
 			_wood.stone(stem, Vector3(0.065, 0.039, 0.065), Color("af4a2d"), a)
 
 
-func _boughs(mesh, foot: Vector3, apex: Vector3, width: float, tint: Color):
+func _boughs(mesh, foot: Vector3, apex: Vector3, width: float, tint: Color, sides := 10):
 	var skirt := PackedVector3Array()
 	var spin := _rng.randf() * TAU
-	for i in 12:
-		var r := width * (1.0 if i % 2 else 0.49)
+	for i in sides:
+		var r := width * (1.0 if i % 2 or sides == 6 else 0.49)
 		var drop := (-0.24 if i % 2 else 0.12) * width
-		skirt.append(foot + _radial(spin + i * TAU / 12.0) * r + Vector3.UP * drop)
-	for i in 12:
+		skirt.append(foot + _radial(spin + i * TAU / sides) * r + Vector3.UP * drop)
+	for i in sides:
 		var c := tint.lightened(0.013) if i % 2 else tint
-		mesh.tri(skirt[i], skirt[(i + 1) % 12], apex, c, skirt[i] - foot)
+		mesh.tri(skirt[i], skirt[(i + 1) % sides], apex, c, skirt[i] - foot)

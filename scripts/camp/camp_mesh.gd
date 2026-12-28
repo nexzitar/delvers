@@ -22,7 +22,7 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, out: Vect
 
 ## A tapered pole, branch or log. Dark and light facets break up the bark.
 func pole(a: Vector3, b: Vector3, ra: float, rb: float, tint: Color,
-		sides := 7, end_grain := Color.TRANSPARENT):
+		sides := 7, end_grain := Color.TRANSPARENT, caps := true):
 	var axis := (b - a).normalized()
 	var u := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.BACK).normalized()
 	var v := axis.cross(u)
@@ -34,6 +34,8 @@ func pole(a: Vector3, b: Vector3, ra: float, rb: float, tint: Color,
 		var s := u * cos(next) + v * sin(next)
 		quad(a + r * ra, b + r * rb, b + s * rb, a + s * ra,
 			tint * [1.0, 0.77, 0.91, 1.07][i % 4], r + s)
+		if not caps:
+			continue
 		tri(a, a + r * ra, a + s * ra, cap, -axis)
 		if rb > 0:
 			tri(b, b + s * rb, b + r * rb, cap, axis)
@@ -57,13 +59,15 @@ func build(parent: Node3D, label: String, unlit := false, double_sided := false)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.94
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	if double_sided:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if unlit:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var node := MeshInstance3D.new()
 	node.name = label
+	_surface.index()
 	node.mesh = _surface.commit()
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

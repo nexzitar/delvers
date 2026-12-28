@@ -344,7 +344,7 @@ func _build_history():
 	# A training dummy, once the guild has seen real fighting.
 	if PlayerRoster.battles_fought >= 15:
 		var dummy := Node3D.new()
-		dummy.position = Vector3(-4.24, 0, 0.84)
+		dummy.position = Vector3(-3.65, 0, 2.84)
 		dummy.rotation.y = 0.9
 		add_child(dummy)
 		var post := CylinderMesh.new()
