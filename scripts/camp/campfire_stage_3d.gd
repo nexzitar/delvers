@@ -12,6 +12,7 @@ signal hero_selected(hero_index: int)
 const Hearth = preload("res://scripts/camp/hearth.gd")
 const NAMEPLATE_FONT = preload("res://art/fonts/Herculanum.ttf")
 
+const GuildSite = preload("res://scripts/camp/guild_site.gd")
 const Clearing = preload("res://scripts/camp/clearing.gd")
 # Degrees from the distant trail. Leave the approach open until the last
 # two seats are needed. Alternate the two sides to keep faces in view.
@@ -24,8 +25,8 @@ const LOG_TOP := 0.3
 ## "menu" frames the clearing wide; "camp" sits closer to the fire.
 @export var framing := "menu"
 
-const MENU_CAMERA := {"position": Vector3(-1.46, 2.36, 7.45), "look": Vector3(-1.34, 0.91, 0)}
-const CAMP_CAMERA := {"position": Vector3(0, 2.55, 5.62), "look": Vector3(0, 0.78, 0)}
+const MENU_CAMERA := {"position": Vector3(-1.31, 2.17, 7.0), "look": Vector3(-1.53, 0.96, 0)}
+const CAMP_CAMERA := {"position": Vector3(0, 2.4, 5.5), "look": Vector3(0, 0.78, 0)}
 
 var camera: OrbitCamera
 var _hearth: Hearth
@@ -288,56 +289,7 @@ func _seating_valid(assignment, seat_names) -> bool:
 ## guild's ruin, and rebuilds itself as this one earns it. Nothing is
 ## narrated — the player just sees it.
 func _build_history():
-	# The wreck of the Black Hollow: a broken cart, always.
-	var cart := Node3D.new()
-	cart.position = Vector3(-3.7, 0, -1.9)
-	cart.rotation.y = 0.7
-	add_child(cart)
-	var bed := _prop(cart, BoxMesh.new(), Color("4a3524"), Vector3(0, 0.28, 0))
-	bed.mesh.size = Vector3(1.3, 0.1, 0.75)
-	bed.rotation.z = 0.32
-	for side in [-1, 1]:
-		var rail := _prop(cart, BoxMesh.new(), Color("3c2b1e"),
-			Vector3(0.1, 0.42, side * 0.36))
-		rail.mesh.size = Vector3(1.2, 0.16, 0.05)
-		rail.rotation.z = 0.32
-	var wheel := CylinderMesh.new()
-	wheel.top_radius = 0.3
-	wheel.bottom_radius = 0.3
-	wheel.height = 0.07
-	wheel.radial_segments = 9
-	var up_wheel := _prop(cart, wheel, Color("332419"), Vector3(-0.55, 0.3, 0.42))
-	up_wheel.rotation.x = PI / 2
-	var flat_wheel := _prop(cart, wheel.duplicate(), Color("332419"),
-		Vector3(0.75, 0.04, -0.5))
-	flat_wheel.rotation.z = 0.15
-
-	# The guild banner: fallen among the tents — until the Slime King
-	# falls, and it flies again.
-	var banner := Node3D.new()
-	banner.position = Vector3(3.5, 0, -2.5)
-	add_child(banner)
-	var pole := CylinderMesh.new()
-	pole.top_radius = 0.035
-	pole.bottom_radius = 0.045
-	pole.height = 2.2
-	var restored: bool = PlayerRoster.adventures_completed >= 1
-	if restored:
-		var standing := _prop(banner, pole, Color("4a3524"), Vector3(0, 1.1, 0))
-		standing.rotation.z = 0.03
-		var cloth := _prop(banner, BoxMesh.new(), Color("7a2f2a"),
-			Vector3(0.3, 1.75, 0))
-		cloth.mesh.size = Vector3(0.55, 0.5, 0.03)
-		var trim := _prop(banner, BoxMesh.new(), Color("d8c684"),
-			Vector3(0.3, 1.52, 0))
-		trim.mesh.size = Vector3(0.55, 0.05, 0.035)
-	else:
-		var leaning := _prop(banner, pole, Color("3c2b1e"), Vector3(0.5, 0.5, 0))
-		leaning.rotation.z = 1.25
-		var rag := _prop(banner, BoxMesh.new(), Color("4d3430"),
-			Vector3(1.15, 0.09, 0))
-		rag.mesh.size = Vector3(0.6, 0.14, 0.03)
-		rag.rotation.z = 0.9
+	GuildSite.new().build(self, PlayerRoster.adventures_completed >= 1)
 
 	# The forge's anvil returns once the guild has knowledge worth
 	# hammering into shape.
@@ -391,10 +343,10 @@ func _prop(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstan
 func _setup_world():
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("456283")
+	env.background_color = Color("384e6d")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("91a3c7")
-	env.ambient_light_energy = 0.42
+	env.ambient_light_color = Color("8298c4")
+	env.ambient_light_energy = 0.34
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -404,7 +356,7 @@ func _setup_world():
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-37, 146, 0)
 	moon.light_color = Color(0.55, 0.65, 0.9)
-	moon.light_energy = 0.74
+	moon.light_energy = 0.53
 	add_child(moon)
 
 	camera = OrbitCamera.new()
