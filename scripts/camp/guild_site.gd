@@ -86,7 +86,7 @@ func _standard(restored: bool):
 		var b := border[i + 1]
 		var c := hems[i + 1]
 		var d := hems[i]
-		var normal := Vector3.BACK if restored else Vector3.BACK
+		var normal := Vector3.BACK
 		var hem_a := a.lerp(d, 0.9)
 		var hem_b := b.lerp(c, 0.9)
 		_props.quad(a, b, hem_b, hem_a, CLOTH.darkened(0.11 * (i % 2)), normal)

@@ -75,6 +75,12 @@ func _soil():
 				_earth.tri(previous[i], previous[next], p, tint * _rng.randf_range(0.95, 1.04), Vector3.UP)
 				_earth.tri(p, previous[next], ring[next], tint * _rng.randf_range(0.96, 1.04), Vector3.UP)
 		previous = ring
+	# Continue below the trees. The player can look down from the full
+	# orbit distance and still see earth beyond the edge of the clearing.
+	for i in sides:
+		var a := previous[i]
+		var b := previous[(i + 1) % sides]
+		_earth.quad(a, b, b * 3.0, a * 3.0, Color("112128"), Vector3.UP)
 	_shade.shade(Vector3.ZERO, Vector3.RIGHT * 1.32, Vector3.BACK * 1.32, 0.98)
 	_shade.shade(Vector3.ZERO, Vector3.RIGHT * 0.94, Vector3.BACK * 0.94, 0.82)
 

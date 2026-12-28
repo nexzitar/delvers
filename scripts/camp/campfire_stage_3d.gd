@@ -169,6 +169,7 @@ func _spawn_seated(seat_name: String, seat_pos: Vector3, hero_index: int):
 	var rig = ActorFactory3D.build_hero(template.equipped,
 		template.model_scene.resource_path if template.model_scene else "")
 	add_child(rig)
+	_hearth.reflect_on_helmet(rig)
 	# Perched on the log, facing the fire.
 	rig.position = seat_pos + Vector3(0, LOG_TOP - 0.06, 0)
 	rig.rotation.y = atan2(-seat_pos.x, -seat_pos.z)
@@ -343,7 +344,7 @@ func _build_history():
 	# A training dummy, once the guild has seen real fighting.
 	if PlayerRoster.battles_fought >= 15:
 		var dummy := Node3D.new()
-		dummy.position = Vector3(-4.42, 0, -1.06)
+		dummy.position = Vector3(-4.24, 0, 0.84)
 		dummy.rotation.y = 0.9
 		add_child(dummy)
 		var post := CylinderMesh.new()
@@ -392,6 +393,31 @@ func _setup_world():
 	add_child(moon)
 
 	camera = CampCamera.new()
-	camera.max_distance = 8.25
 	camera.fov = 38
 	add_child(camera)
+	_falloff()
+
+# Hold the outer tree line in shadow. The layer travels with the stage,
+# below both sets of controls and the nameplates.
+func _falloff():
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.45, 0.72, 1.0])
+	ramp.colors = PackedColorArray([Color("04091a00"), Color("04091a00"),
+		Color("04091a24"), Color("04091a80")])
+	var mask := GradientTexture2D.new()
+	mask.width = 128
+	mask.height = 128
+	mask.gradient = ramp
+	mask.fill = GradientTexture2D.FILL_RADIAL
+	mask.fill_from = Vector2(0.5, 0.5)
+	mask.fill_to = Vector2.ONE
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	add_child(layer)
+	var rect := TextureRect.new()
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	rect.texture = mask
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -5,6 +5,7 @@ const Batch = preload("res://scripts/camp/camp_mesh.gd")
 const FLAME = preload("res://art/shaders/camp_flame.gdshader")
 
 var _flame := ShaderMaterial.new()
+var _reflection := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _sparks: Array[MeshInstance3D] = []
 var _vigor: float
@@ -44,6 +45,18 @@ func build(intensity: float):
 	# The soil and props have soft contact shadows. The light is inside
 	# the flames, so a shadow map here would project the fuel onto the party.
 	add_child(_light)
+	_reflection.shader = preload("res://art/shaders/camp_reflection.gdshader")
+	_reflection.set_shader_parameter("source", _light.global_position)
+
+func reflect_on_helmet(rig: Node3D):
+	if rig is AnimatedActor:
+		for helmet in rig.worn_mounts.get("helm", []):
+			var parts: Array[Node] = helmet.find_children("*", "MeshInstance3D", true, false)
+			if helmet is MeshInstance3D:
+				parts.append(helmet)
+			for part in parts:
+				if part.material_overlay == null:
+					part.material_overlay = _reflection
 
 func _build_flames():
 	var st := SurfaceTool.new()
@@ -96,6 +109,7 @@ func _build_sparks():
 func animate(t: float):
 	_flame.set_shader_parameter("clock", t)
 	var pulse := 0.06 * sin(t * 4.3) + 0.038 * sin(t * 9.7) + 0.023 * cos(t * 13.4)
+	_reflection.set_shader_parameter("strength", 0.89 * (1.0 + pulse))
 	_aura.scale = Vector3.ONE * (1.0 + pulse + 0.25 * _vigor)
 	_light.light_energy = (1.85 + _vigor * 1.75) * (1.0 + pulse)
 	for i in _sparks.size():
