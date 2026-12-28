@@ -28,7 +28,33 @@ const LOG_TOP := 0.3
 const MENU_CAMERA := {"position": Vector3(-1.31, 2.17, 7.0), "look": Vector3(-1.53, 0.96, 0)}
 const CAMP_CAMERA := {"position": Vector3(0, 2.4, 5.5), "look": Vector3(0, 0.78, 0)}
 
-var camera: OrbitCamera
+## When orbiting behind a seated hero, open up a little extra room below
+## their feet. Release the correction as the player zooms in for a close-up.
+class CampCamera extends OrbitCamera:
+	var _scenery: Array[StandardMaterial3D] = []
+
+	func fade_foreground(node: MeshInstance3D):
+		var mat: StandardMaterial3D = node.get_active_material(0)
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		mat.distance_fade_min_distance = 3.4
+		mat.distance_fade_max_distance = 4.3
+		_scenery.append(mat)
+
+	func _refresh():
+		super._refresh()
+		var k := smoothstep(0.15, 1.35, absf(wrapf(yaw, -PI, PI)))
+		k *= smoothstep(3.4, 5.6, distance) * smoothstep(0.3, 0.78, target.y)
+		if k > 0.0:
+			position += (position - target).normalized() * k * 0.89
+			look_at(target - Vector3.UP * k * 0.64)
+		# Dissolve only foreground scenery. Keep the seats, party and flame
+		# independent of the orbit angle and the user's zoom.
+		var cutoff := maxf(0.25, position.distance_to(target) - 2.1)
+		for mat in _scenery:
+			mat.distance_fade_min_distance = cutoff
+			mat.distance_fade_max_distance = cutoff + 0.9
+
+var camera: CampCamera
 var _hearth: Hearth
 var _time := randf() * 100.0
 
@@ -295,7 +321,7 @@ func _build_history():
 	# hammering into shape.
 	if PlayerRoster.known_recipes.size() >= 3:
 		var forge := Node3D.new()
-		forge.position = Vector3(4.1, 0, -0.4)
+		forge.position = Vector3(3.89, 0, -1.47)
 		forge.rotation.y = -0.5
 		add_child(forge)
 		var stump := CylinderMesh.new()
@@ -312,7 +338,7 @@ func _build_history():
 	# A training dummy, once the guild has seen real fighting.
 	if PlayerRoster.battles_fought >= 15:
 		var dummy := Node3D.new()
-		dummy.position = Vector3(-4.1, 0, 0.9)
+		dummy.position = Vector3(-4.42, 0, -1.06)
 		dummy.rotation.y = 0.9
 		add_child(dummy)
 		var post := CylinderMesh.new()
@@ -336,6 +362,7 @@ func _prop(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstan
 	mat.albedo_color = color
 	mat.roughness = 1.0
 	instance.material_override = mat
+	camera.fade_foreground(instance)
 	instance.position = pos
 	parent.add_child(instance)
 	return instance
@@ -359,7 +386,7 @@ func _setup_world():
 	moon.light_energy = 0.53
 	add_child(moon)
 
-	camera = OrbitCamera.new()
-	camera.max_distance = 8.0
+	camera = CampCamera.new()
+	camera.max_distance = 8.25
 	camera.fov = 38
 	add_child(camera)

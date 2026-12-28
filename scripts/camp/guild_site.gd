@@ -6,9 +6,9 @@ const Batch = preload("res://scripts/camp/camp_mesh.gd")
 const Hearth = preload("res://scripts/camp/hearth.gd")
 const TIMBER := Color("70442c")
 const BARK := Color("442a22")
-const BRASS := Color("e1ac54")
+const BRASS := Color("dca05b")
 const ROPE := Color("ae8557")
-const CLOTH := Color("ac2e26")
+const CLOTH := Color("882732")
 
 var _props := Batch.new()
 var _shadows := Batch.new()
@@ -20,13 +20,13 @@ func build(parent: Node3D, restored: bool):
 	if restored:
 		_tent()
 		_lantern(parent, Vector3(-1.48, 0, -3.46), 1.36)
-		_lantern(parent, Vector3(3.25, 0, -2.40), 1.22)
-		_lit.build(parent, "LanternGlass", true, true)
-	_props.build(parent, "GuildSite", false, true)
+		_lantern(parent, Vector3(2.11, 0, -3.09), 1.24)
+		parent.camera.fade_foreground(_lit.build(parent, "LanternGlass", true, true))
+	parent.camera.fade_foreground(_props.build(parent, "GuildSite", false, true))
 	_shadows.build_shadows(parent)
 
 func _wagon():
-	var center := Vector3(-3.53, 0, -3.0)
+	var center := Vector3(-3.93, 0, -3.57)
 	var along := Vector3(0.97, -0.24, -0.27).normalized()
 	var side := along.cross(Vector3.UP).normalized()
 	var bed := center + Vector3.UP * 0.36
@@ -60,9 +60,9 @@ func _wheel(center: Vector3, x: Vector3, y: Vector3):
 			_props.pole(center, p, 0.031, 0.022, TIMBER, 5)
 
 func _standard(restored: bool):
-	var p := Vector3(3.44, 0, -3.45)
-	var up := Vector3.UP if restored else Vector3(-0.94, 0.29, -0.19).normalized()
-	var side := Vector3(0.92, 0, 0.39) if restored else Vector3(0, 0, 1)
+	var p := Vector3(3.71, 0, -3.96)
+	var up := Vector3.UP if restored else Vector3(-0.78, 0.45, -0.03).normalized()
+	var side := Vector3(0.92, 0, 0.39) if restored else Vector3(0.64, 0.1, -0.76)
 	var top := p + up * 2.22
 	_props.pole(p, top + up * 0.17, 0.055, 0.035, TIMBER)
 	_props.pole(top + up * 0.13, top + up * 0.33, 0.078, 0.006, BRASS, 6)
@@ -78,7 +78,7 @@ func _standard(restored: bool):
 		if restored:
 			hems.append(edge - up * h + Vector3(fold, 0, 0.05 + fold))
 		else:
-			var tail := edge + Vector3(0.29 + fold, 0, h * 0.35)
+			var tail := edge + Vector3(0.15 + fold, 0, h * 0.41)
 			tail.y = 0.06 + absf(fold)
 			hems.append(tail)
 	for i in 6:
@@ -86,20 +86,22 @@ func _standard(restored: bool):
 		var b := border[i + 1]
 		var c := hems[i + 1]
 		var d := hems[i]
-		var normal := Vector3.BACK if restored else Vector3.RIGHT
-		_props.quad(a, b, c, d, CLOTH.darkened(0.11 * (i % 2)), normal)
-		_props.quad(a.lerp(d, 0.90), b.lerp(c, 0.90), c, d, BRASS, normal)
+		var normal := Vector3.BACK if restored else Vector3.BACK
+		var hem_a := a.lerp(d, 0.9)
+		var hem_b := b.lerp(c, 0.9)
+		_props.quad(a, b, hem_b, hem_a, CLOTH.darkened(0.11 * (i % 2)), normal)
+		_props.quad(hem_a, hem_b, c, d, BRASS, normal)
 	if restored:
 		var emblem := top + Vector3(0.0, -0.40, 0.14)
 		_props.quad(emblem + up * 0.23, emblem + side * 0.127,
 			emblem - up * 0.23, emblem - side * 0.127, BRASS, Vector3.BACK)
 
 func _tent():
-	var front := Vector3(0.27, 0, -3.82)
-	var rear := front + Vector3(0.42, 0, -1.61)
-	var peak := front + Vector3.UP * 1.68
-	var ridge := rear + Vector3.UP * 1.53
-	var canvas := Color("b6703d")
+	var front := Vector3(0.23, 0, -4.20)
+	var rear := front + Vector3(0.94, 0, -1.57)
+	var peak := front + Vector3.UP * 1.58
+	var ridge := rear + Vector3.UP * 1.49
+	var canvas := Color("834f30")
 	_props.pole(front, peak + Vector3.UP * 0.12, 0.043, 0.036, TIMBER)
 	_props.pole(peak + Vector3.BACK * 0.16, ridge, 0.048, 0.043, BARK)
 	for s in [-1, 1]:
@@ -109,16 +111,20 @@ func _tent():
 		var fold := foot.lerp(peak, 0.47) - side * 0.09
 		_props.quad(foot, back, back.lerp(ridge, 0.48), fold, canvas.darkened(0.07), side)
 		_props.quad(fold, back.lerp(ridge, 0.48), ridge, peak, canvas, side)
-		_props.tri(peak, foot, front + side * 0.47, Color("d09d63"), Vector3.BACK)
-		_props.tri(peak, rear, back, canvas.darkened(0.51), Vector3.BACK)
+		_props.tri(peak, foot, front + side * 0.47, Color("98724e"), Vector3.BACK)
+		_props.tri(peak, front, front + side * 0.47, Color("2a1e1a"), Vector3.BACK)
 		_props.pole(foot, peak, 0.022, 0.015, ROPE)
 		_props.pole(foot, back, 0.042, 0.04, BARK)
 		var pin := foot + side * 0.36 + Vector3.BACK * 0.32
 		_props.pole(pin, pin + Vector3.UP * 0.18, 0.032, 0.03, TIMBER)
 		_props.pole(pin + Vector3.UP * 0.1, fold, 0.009, 0.009, ROPE, 4)
-		for i in 3:
-			var flap := foot.lerp(peak, i * 0.09)
-			_props.tri(flap, flap + side * 0.13, peak - Vector3.UP * 0.31, canvas, Vector3.BACK)
+		var seam := front + side * 0.47
+		_props.pole(seam, peak, 0.022, 0.012, TIMBER, 4)
+		_props.pole(foot.lerp(peak, 0.34), seam.lerp(peak, 0.34), 0.016, 0.016, TIMBER, 4)
+		for i in 4:
+			var tab := foot.lerp(peak, 0.10 + i * 0.19)
+			_props.pole(tab, tab - side * 0.067, 0.014, 0.011, BRASS, 5)
+		_props.pole(foot.lerp(peak, 0.05), front + side * 0.46, 0.015, 0.014, ROPE, 4)
 	_props.tri(ridge, rear + Vector3.RIGHT, rear - Vector3.RIGHT, BARK, Vector3.BACK)
 	# Bundle dry wood under the eaves.
 	for i in 6:
@@ -128,7 +134,7 @@ func _tent():
 
 func _lantern(parent: Node3D, base: Vector3, height: float):
 	var top := base + Vector3.UP * height
-	var hook := Vector3.RIGHT * (-0.33 if base.x > 0 else 0.33)
+	var hook := Vector3.RIGHT * (-0.40 if base.x > 0 else 0.33)
 	var bulb := top + hook + Vector3.DOWN * 0.27
 	_props.pole(base, top + Vector3.UP * 0.1, 0.044, 0.031, BARK)
 	_props.pole(top - 0.2 * hook, top + 1.28 * hook, 0.034, 0.027, TIMBER)
@@ -139,7 +145,7 @@ func _lantern(parent: Node3D, base: Vector3, height: float):
 	for i in 4:
 		var edge := bulb + Vector3(cos(i * PI / 2), 0, sin(i * PI / 2)) * 0.091
 		_props.pole(edge - Vector3.UP * 0.1, edge + Vector3.UP * 0.14, 0.009, 0.009, BARK, 4)
-	Hearth.halo(parent, bulb, 1.47, Color(1.0, 0.39, 0.085, 0.54))
+	parent.camera.fade_foreground(Hearth.halo(parent, bulb, 1.47, Color(1.0, 0.39, 0.085, 0.54)))
 	var light := OmniLight3D.new()
 	light.position = bulb
 	light.light_color = Color("ffa954")

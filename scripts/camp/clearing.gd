@@ -13,6 +13,8 @@ func build(parent: Node3D, seats: Dictionary):
 	_soil()
 	_undergrowth()
 	_treeline()
+	parent.camera.fade_foreground(_wood.build(parent, "Undergrowth", false, true))
+	_wood = Batch.new()
 	for k in seats:
 		_seat(seats[k], k.trim_prefix("Seat").to_int())
 	_earth.build(parent, "Clearing")
@@ -147,7 +149,7 @@ func _forest(parent: Node3D):
 			var a := ridge[i]
 			var b := ridge[(i + 1) % ridge.size()]
 			horizon.quad(a, b, b - Vector3.UP * 12.0, a - Vector3.UP * 12.0, ink.darkened(0.06), -a)
-	horizon.build(parent, "Timberline", true, true)
+	parent.camera.fade_foreground(horizon.build(parent, "Timberline", true, true))
 
 func _treeline():
 	# Large roots, leaning trunks and low saplings between the clearing
