@@ -37,6 +37,7 @@ func _ready():
 		if steps >= 3000:
 			var names = encounter.map(func(t): return t.enemy_id)
 			print("FAIL stalled on trial %d vs %s" % [trial, names])
+			roster.free()
 			get_tree().quit()
 			return
 
@@ -70,4 +71,5 @@ func _ready():
 	)
 
 	print("PASS roster battles all finished")
+	roster.free()
 	get_tree().quit()

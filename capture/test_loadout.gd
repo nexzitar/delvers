@@ -79,4 +79,5 @@ func _ready():
 	_ok("locked slot 2 rejects skills",
 		not roster.equip_bonus_skill(0, charge[0], 2))
 
+	roster.free()
 	get_tree().quit()

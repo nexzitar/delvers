@@ -55,4 +55,7 @@ func _ready():
 		loadout._equip_slots.has(Equip.Position.MAIN_HAND))
 	_ok("hero name shown", loadout._name_edit.text != "")
 	_doctrine_checks(camp)
+	# Stop the looping camp player and let the audio thread release it.
+	camp.queue_free()
+	await get_tree().create_timer(0.3, true, false, true).timeout
 	get_tree().quit()
