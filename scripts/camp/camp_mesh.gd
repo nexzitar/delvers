@@ -69,3 +69,19 @@ func build(parent: Node3D, label: String, unlit := false, double_sided := false)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	return node
+
+## A fan with transparent edges, projected just above the clearing floor.
+func shade(p: Vector3, length: Vector3, width: Vector3, strength := 0.8):
+	var center := p + Vector3.UP * 0.004
+	_surface.set_normal(Vector3.UP)
+	for i in 16:
+		_surface.set_color(Color(0.025, 0.018, 0.046, strength))
+		_surface.add_vertex(center)
+		_surface.set_color(Color(0.025, 0.018, 0.046, 0))
+		for j in [i, i + 1]:
+			var a: float = j * TAU / 16.0
+			_surface.add_vertex(center + length * cos(a) + width * sin(a))
+
+func build_shadows(parent: Node3D):
+	var layer := build(parent, "Contact", true, true)
+	layer.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

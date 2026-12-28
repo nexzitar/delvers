@@ -12,7 +12,10 @@ signal hero_selected(hero_index: int)
 const Hearth = preload("res://scripts/camp/hearth.gd")
 const NAMEPLATE_FONT = preload("res://art/fonts/Herculanum.ttf")
 
-const SEAT_COUNT := 10
+const Clearing = preload("res://scripts/camp/clearing.gd")
+# Degrees from the distant trail. Leave the approach open until the last
+# two seats are needed. Alternate the two sides to keep faces in view.
+const SEAT_ANGLES := [-53, 55, -88, 89, -18, 19, -121, 123, -159, 159]
 const SEAT_RING_RADIUS := 2.35
 const LOG_TOP := 0.3
 
@@ -21,8 +24,8 @@ const LOG_TOP := 0.3
 ## "menu" frames the clearing wide; "camp" sits closer to the fire.
 @export var framing := "menu"
 
-const MENU_CAMERA := {"position": Vector3(-1.9, 2.6, 7.0), "look": Vector3(-1.6, 0.7, 0)}
-const CAMP_CAMERA := {"position": Vector3(0, 3.1, 5.2), "look": Vector3(0, 0.4, 0)}
+const MENU_CAMERA := {"position": Vector3(-1.46, 2.36, 7.45), "look": Vector3(-1.34, 0.91, 0)}
+const CAMP_CAMERA := {"position": Vector3(0, 2.55, 5.62), "look": Vector3(0, 0.78, 0)}
 
 var camera: OrbitCamera
 var _hearth: Hearth
@@ -42,14 +45,29 @@ func _ready():
 	_hearth = Hearth.new()
 	add_child(_hearth)
 	_hearth.build(PlayerRoster.fire_intensity())
-	_build_seats()
-	_seat_heroes()
+	var seats := _seat_positions()
+	var assignment := _resolve_seating()
+	var occupied := {}
+	for seat_name in assignment:
+		occupied[seat_name] = seats[seat_name]
+	Clearing.new().build(self, occupied)
+	_seat_heroes(assignment, seats)
 	apply_framing(framing)
+
+func _camera_preset(which: String) -> Dictionary:
+	var preset := CAMP_CAMERA if which == "camp" else MENU_CAMERA
+	if _seated.size() < 7:
+		return preset
+	# Room for the nearest feet and the result line when the ring closes.
+	var k := 0.50 if _seated.size() < 9 else 1.0
+	var target := Vector3(0, 0.26, 0) if which == "camp" else Vector3(-1.5, 0.36, 0)
+	var pos := Vector3(0, 3.78, 7.05) if which == "camp" else Vector3(-1.55, 3.22, 7.85)
+	return {"position": preset.position.lerp(pos, k), "look": preset.look.lerp(target, k)}
 
 ## Points the camera at this scene's framing preset.
 func apply_framing(which: String):
 	framing = which
-	var preset = CAMP_CAMERA if which == "camp" else MENU_CAMERA
+	var preset = _camera_preset(which)
 	camera.position = preset.position
 	camera.look_at(preset.look)
 	# At camp the player may circle the fire: right-drag orbits, the
@@ -65,12 +83,13 @@ func apply_framing(which: String):
 func transition_to_camp(duration: float) -> Tween:
 	camera.enabled = false
 	var tween = create_tween().set_parallel(true)
-	tween.tween_property(camera, "position", CAMP_CAMERA.position, duration) \
+	var end := _camera_preset("camp")
+	tween.tween_property(camera, "position", end.position, duration) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var start_look = MENU_CAMERA.look
+	var start_look = _camera_preset("menu").look
 	tween.tween_method(
 		func(k):
-			camera.look_at(start_look.lerp(CAMP_CAMERA.look, k)),
+			camera.look_at(start_look.lerp(end.look, k)),
 		0.0, 1.0, duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return tween
@@ -86,41 +105,16 @@ func enter_camp():
 # --- Party ---------------------------------------------------------------
 
 func _seat_positions() -> Dictionary:
-	# Ring around the fire, skipping the arc directly behind it from the
-	# camera so no one has their back squarely to the viewer.
 	var out := {}
-	for i in SEAT_COUNT:
-		var a = TAU * (0.62 + float(i) / SEAT_COUNT)
-		out["Seat%d" % (i + 1)] = Vector3(
-			SEAT_RING_RADIUS * sin(a), 0, SEAT_RING_RADIUS * cos(a)
-		)
+	for i in SEAT_ANGLES.size():
+		var a := deg_to_rad(SEAT_ANGLES[i])
+		var radius := SEAT_RING_RADIUS + 0.09 * sin(2.1 * i)
+		out["Seat%d" % (i + 1)] = Vector3(sin(a), 0, -cos(a)) * radius
 	return out
 
-func _build_seats():
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("5e4630")
-	wood.roughness = 1.0
-	for seat_name in _seat_positions():
-		var pos: Vector3 = _seat_positions()[seat_name]
-		var log := CylinderMesh.new()
-		log.top_radius = 0.16
-		log.bottom_radius = 0.16
-		log.height = 0.85
-		log.radial_segments = 8
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = log
-		mesh.material_override = wood
-		mesh.position = pos + Vector3(0, 0.16, 0)
-		# Lying down, tangent to the fire ring.
-		mesh.rotation_degrees = Vector3(90, rad_to_deg(atan2(pos.x, pos.z)) + 90, 0)
-		add_child(mesh)
-
-func _seat_heroes():
+func _seat_heroes(assignment: Dictionary, positions: Dictionary):
 	_plates_layer = CanvasLayer.new()
 	add_child(_plates_layer)
-
-	var assignment = _resolve_seating()
-	var positions = _seat_positions()
 	for seat_name in assignment:
 		_spawn_seated(seat_name, positions[seat_name], assignment[seat_name])
 
@@ -271,7 +265,11 @@ func _resolve_seating() -> Dictionary:
 		if _seating_valid(PlayerRoster.saved_seating, seat_names):
 			return PlayerRoster.saved_seating
 
-	seat_names.shuffle()
+	# Fill from the back first. Larger groups can swap places within
+	# the occupied arc, but a lone recruit always faces the player.
+	seat_names.resize(mini(PlayerRoster.heroes.size(), seat_names.size()))
+	if seat_names.size() > 2:
+		seat_names.shuffle()
 	var assignment := {}
 	for i in mini(PlayerRoster.heroes.size(), seat_names.size()):
 		assignment[seat_names[i]] = i
@@ -393,10 +391,10 @@ func _prop(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstan
 func _setup_world():
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0d0f18")
+	env.background_color = Color("456283")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("36405e")
-	env.ambient_light_energy = 0.5
+	env.ambient_light_color = Color("91a3c7")
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -404,48 +402,12 @@ func _setup_world():
 
 	# Cold moonlight against the warm fire.
 	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-42, 140, 0)
+	moon.rotation_degrees = Vector3(-37, 146, 0)
 	moon.light_color = Color(0.55, 0.65, 0.9)
-	moon.light_energy = 0.25
+	moon.light_energy = 0.74
 	add_child(moon)
 
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(50, 50)
-	ground.mesh = plane
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("2d3226")
-	mat.roughness = 1.0
-	ground.material_override = mat
-	add_child(ground)
-
-	# A few scattered rocks and tufts for depth.
-	for i in 12:
-		var a = i * 2.4 + 1.3
-		var mesh := MeshInstance3D.new()
-		var prop_mat := StandardMaterial3D.new()
-		prop_mat.roughness = 1.0
-		if i % 2 == 0:
-			var rock := SphereMesh.new()
-			rock.radius = 0.09 + 0.03 * (i % 3)
-			rock.height = rock.radius * 1.2
-			rock.radial_segments = 7
-			rock.rings = 4
-			mesh.mesh = rock
-			prop_mat.albedo_color = Color("41453c")
-		else:
-			var tuft := BoxMesh.new()
-			tuft.size = Vector3(0.06, 0.16, 0.06)
-			mesh.mesh = tuft
-			mesh.position.y = 0.08
-			prop_mat.albedo_color = Color("3c4a30")
-		mesh.material_override = prop_mat
-		mesh.position += Vector3(
-			(4.0 + 2.5 * sin(i * 1.7)) * sin(a), 0,
-			(4.0 + 2.5 * cos(i * 2.1)) * cos(a)
-		)
-		add_child(mesh)
-
 	camera = OrbitCamera.new()
+	camera.max_distance = 8.0
 	camera.fov = 38
 	add_child(camera)
