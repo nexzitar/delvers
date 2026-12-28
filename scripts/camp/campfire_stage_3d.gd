@@ -9,7 +9,7 @@ class_name CampfireStage3D
 
 signal hero_selected(hero_index: int)
 
-const DelverRig = preload("res://scripts/theater3d/delver_rig.gd")
+const Hearth = preload("res://scripts/camp/hearth.gd")
 const NAMEPLATE_FONT = preload("res://art/fonts/Herculanum.ttf")
 
 const SEAT_COUNT := 10
@@ -25,10 +25,7 @@ const MENU_CAMERA := {"position": Vector3(-1.9, 2.6, 7.0), "look": Vector3(-1.6,
 const CAMP_CAMERA := {"position": Vector3(0, 3.1, 5.2), "look": Vector3(0, 0.4, 0)}
 
 var camera: OrbitCamera
-var _flames: Array = []
-var _embers: Array = []
-var _fire_light: OmniLight3D
-var _intensity := 0.15
+var _hearth: Hearth
 var _time := randf() * 100.0
 
 # hero_index -> {"seat_name": String, "rig": Node3D, "anchor": Vector3,
@@ -40,10 +37,11 @@ var _hovered := -1
 var _was_pressed := false
 
 func _ready():
-	_intensity = PlayerRoster.fire_intensity()
 	_setup_world()
 	_build_history()
-	_build_campfire()
+	_hearth = Hearth.new()
+	add_child(_hearth)
+	_hearth.build(PlayerRoster.fire_intensity())
 	_build_seats()
 	_seat_heroes()
 	apply_framing(framing)
@@ -202,7 +200,7 @@ func _make_hover_ring() -> MeshInstance3D:
 
 func _process(delta):
 	_time += delta
-	_animate_fire()
+	_hearth.animate(_time)
 	for record in _seated.values():
 		if is_instance_valid(record.rig):
 			record.rig.pose_sit(_time + record.phase)
@@ -287,119 +285,6 @@ func _seating_valid(assignment, seat_names) -> bool:
 		if not seat_names.has(seat_name):
 			return false
 	return true
-
-# --- Fire & world ---------------------------------------------------------
-
-func _build_campfire():
-	# Stone ring.
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("62605c")
-	stone.roughness = 1.0
-	for i in 9:
-		var a = TAU * i / 9.0
-		var rock := SphereMesh.new()
-		rock.radius = 0.11 + 0.02 * (i % 3)
-		rock.height = rock.radius * 1.4
-		rock.radial_segments = 7
-		rock.rings = 4
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = rock
-		mesh.material_override = stone
-		mesh.position = Vector3(0.62 * sin(a), 0.05, 0.62 * cos(a))
-		add_child(mesh)
-
-	# Crossed logs.
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("4a3524")
-	wood.roughness = 1.0
-	for i in 3:
-		var log := CylinderMesh.new()
-		log.top_radius = 0.07
-		log.bottom_radius = 0.07
-		log.height = 0.8
-		log.radial_segments = 7
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = log
-		mesh.material_override = wood
-		mesh.rotation_degrees = Vector3(75, i * 120.0, 0)
-		mesh.position = Vector3(0, 0.18, 0)
-		add_child(mesh)
-
-	# Low-poly flames: layered emissive cones, anchored at the fire bed
-	# so flicker scaling never detaches them from the logs.
-	var flame_colors = [Color("ff7a24"), Color("ffb43a"), Color("ffe08a")]
-	var flame_sizes = [0.5, 0.35, 0.2]
-	var flame_heights = [0.95, 0.72, 0.5]
-	for i in 3:
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = flame_sizes[i]
-		cone.height = flame_heights[i]
-		cone.radial_segments = 7
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = flame_colors[i]
-		mat.emission_enabled = true
-		mat.emission = flame_colors[i]
-		mat.emission_energy_multiplier = 2.2
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = cone
-		mesh.material_override = mat
-		add_child(mesh)
-		_flames.append({"node": mesh, "height": flame_heights[i]})
-
-	# Drifting embers: tiny emissive cubes looping upward.
-	for i in 6:
-		var spark := BoxMesh.new()
-		spark.size = Vector3.ONE * 0.035
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("ffb03a")
-		mat.emission_enabled = true
-		mat.emission = Color("ff9030")
-		mat.emission_energy_multiplier = 2.2
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = spark
-		mesh.material_override = mat
-		add_child(mesh)
-		_embers.append({"node": mesh, "phase": randf() * 10.0, "angle": randf() * TAU})
-
-	_fire_light = OmniLight3D.new()
-	_fire_light.light_color = Color(1.0, 0.62, 0.3)
-	_fire_light.omni_range = 9.0
-	_fire_light.position = Vector3(0, 0.9, 0)
-	_fire_light.shadow_enabled = true
-	add_child(_fire_light)
-
-func _animate_fire():
-	var flicker = (
-		0.75
-		+ 0.18 * sin(_time * 2.3)
-		+ 0.12 * sin(_time * 5.7 + 1.3)
-	)
-	var vigor = 0.55 + _intensity * 0.55
-	for i in _flames.size():
-		var flame = _flames[i]
-		var s = vigor * (flicker + 0.1 * i)
-		flame.node.scale = Vector3.ONE * s
-		flame.node.rotation.z = 0.05 * sin(_time * (3.0 + i) + i * 2.0)
-		# Cylinder meshes center vertically: lift by half the scaled
-		# height so the flame base stays planted on the fire bed.
-		flame.node.position = Vector3(0, 0.2 + flame.height * 0.5 * s, 0)
-	_fire_light.light_energy = (1.6 + _intensity * 2.4) * flicker
-
-	# Embers spiral up and respawn at the base.
-	for ember in _embers:
-		var k = fmod(_time * 0.35 + ember.phase, 1.0)
-		var visible_count = 1 + int(_intensity * (_embers.size() - 1))
-		ember.node.visible = _embers.find(ember) < visible_count
-		var r = 0.15 + k * 0.25
-		ember.node.position = Vector3(
-			r * sin(ember.angle + k * 4.0),
-			0.4 + k * 1.6,
-			r * cos(ember.angle + k * 4.0)
-		)
-		ember.node.scale = Vector3.ONE * (1.0 - k)
 
 ## Environmental storytelling: the clearing carries the previous
 ## guild's ruin, and rebuilds itself as this one earns it. Nothing is
