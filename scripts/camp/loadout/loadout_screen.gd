@@ -12,6 +12,8 @@ signal closed
 const ICON = preload("res://scripts/camp/loadout/loadout_icon.gd")
 const DROP = preload("res://scripts/camp/loadout/drop_target.gd")
 
+const Gilt = preload("res://scripts/ui/guild_theme.gd")
+const PortraitStage = preload("res://scripts/camp/loadout/portrait_stage.gd")
 const FONT = preload("res://art/fonts/Herculanum.ttf")
 
 const EMPTY_ICONS := {
@@ -32,18 +34,15 @@ const EMPTY_ICONS := {
 }
 const EMPTY_SKILL := preload("res://art/ui/slots/empty_skill.png")
 const SLOT_SIZE := 50
-const STASH_ICON_SIZE := 42
+const STASH_ICON_SIZE := 54
 const STASH_COLUMNS := 10
-## hero_actor body sprite is 906×389 at scale 0.23; gear extends past the body bounds.
-const PREVIEW_BODY_WIDTH := 906.0 * 0.23
-const PREVIEW_BODY_HEIGHT := 389.0 * 0.23
-const PREVIEW_VIEWPORT_W := 128
-const PREVIEW_VIEWPORT_H := int(PREVIEW_BODY_WIDTH) + 24
+const PREVIEW_VIEWPORT_W := 386
+const PREVIEW_VIEWPORT_H := 390
+const GOLD = Gilt.GOLD
+const PARCHMENT = Gilt.PAPER
+const DIM = Gilt.PALE
 
-const GOLD = Color(0.85, 0.7, 0.28)
-const PARCHMENT = Color(0.88, 0.82, 0.68)
-const DIM = Color(0.62, 0.56, 0.44)
-
+var _stock: Label
 var hero_index := -1
 
 # Rebuilt containers kept around for refresh().
@@ -137,7 +136,7 @@ func close():
 func _build():
 
 	var dim = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.62)
+	dim.color = Color("030813b3")
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(_on_dim_input)
@@ -166,21 +165,10 @@ func _panel(l, t, r, b, ax, ay, az, aw) -> Panel:
 	return _place(p, l, t, r, b, ax, ay, az, aw)
 
 func _panel_style() -> StyleBoxFlat:
-	var s = StyleBoxFlat.new()
-	s.bg_color = Color(0.12, 0.09, 0.07, 0.95)
-	s.border_color = Color(0.45, 0.32, 0.16)
-	s.set_border_width_all(3)
-	s.set_corner_radius_all(8)
-	s.set_content_margin_all(14)
-	return s
+	return Gilt.box(Color("0e1927"), Gilt.BRASS, 8, 2)
 
 func _slot_style() -> StyleBoxFlat:
-	var s = StyleBoxFlat.new()
-	s.bg_color = Color(0.07, 0.05, 0.04, 0.9)
-	s.border_color = Color(0.38, 0.27, 0.14)
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(6)
-	return s
+	return Gilt.box(Color("1a2737"), Color("71604b"), 3, 1)
 
 func _title(text) -> Label:
 	var l = Label.new()
@@ -197,26 +185,26 @@ func _build_left_panel():
 	var panel = DROP.new()
 	panel.screen = self
 	panel.target_kind = "auto"
-	panel.add_theme_stylebox_override("panel", _panel_style())
-	_place(panel, 40, 50, 640, -40, 0, 0, 0, 1)
+	Gilt.frame(panel, 0)
+	_place(panel, 68, 44, 764, -36, 0, 0, 0, 1)
 
 	var margin = MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 17)
+	margin.add_theme_constant_override("margin_bottom", 20)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(margin)
 
 	var vbox = VBoxContainer.new()
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 5)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(vbox)
 
-	vbox.add_child(_title("Hero"))
+	vbox.add_child(Gilt.heading("Hero", 26))
 
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 6)
@@ -263,6 +251,7 @@ func _build_left_panel():
 	_preview_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_preview_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(_preview_holder)
+	_preview_holder.draw.connect(PortraitStage.seal.bind(_preview_holder))
 
 	mid.add_child(_build_slot_column(Equip.COLUMN_RIGHT))
 
@@ -310,7 +299,7 @@ func _build_left_panel():
 
 	# Skill row: the weapon attack plus however many bonus slots the
 	# player has unlocked through meta progression.
-	vbox.add_child(_title("Skills"))
+	vbox.add_child(Gilt.heading("Skills", 21))
 	var skills = HBoxContainer.new()
 	skills.alignment = BoxContainer.ALIGNMENT_CENTER
 	skills.add_theme_constant_override("separation", 8)
@@ -349,7 +338,8 @@ func _build_right_tabs():
 	_right_tabs = tabs
 	tabs.tab_changed.connect(func(_i): _refresh_forge_tooltip())
 	tabs.add_theme_font_override("font", FONT)
-	_place(tabs, -580, 50, -40, -40, 1, 0, 1, 1)
+	tabs.theme = Gilt.controls()
+	_place(tabs, -794, 44, -68, -36, 1, 0, 1, 1)
 
 	# Gear tab: the stash grid in a scroll.
 	var gear_tab = ScrollContainer.new()
@@ -363,16 +353,32 @@ func _build_right_tabs():
 	bin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bin.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gear_tab.add_child(bin)
+	var stock_box := VBoxContainer.new()
+	stock_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stock_box.offset_left = 20
+	stock_box.offset_right = -20
+	stock_box.offset_top = 17
+	stock_box.offset_bottom = -72
+	stock_box.add_theme_constant_override("separation", 12)
+	stock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bin.add_child(stock_box)
+	_stock = Gilt.heading("", 23)
+	stock_box.add_child(_stock)
+	var hint := Gilt.body("Drag equipment onto the hero or right-click to equip.", 16)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stock_box.add_child(hint)
+	var inventory := ScrollContainer.new()
+	inventory.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inventory.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stock_box.add_child(inventory)
 	_gear_grid = GridContainer.new()
 	_gear_grid.columns = STASH_COLUMNS
 	_gear_grid.add_theme_constant_override("h_separation", 6)
 	_gear_grid.add_theme_constant_override("v_separation", 6)
-	_gear_grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_gear_grid.offset_left = 12
-	_gear_grid.offset_top = 12
-	_gear_grid.offset_right = -12
-	_gear_grid.offset_bottom = -60
-	bin.add_child(_gear_grid)
+	_gear_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_gear_grid.custom_minimum_size = Vector2(STASH_COLUMNS*(STASH_ICON_SIZE+6)-6, 300)
+	_gear_grid.draw.connect(PortraitStage.slots.bind(_gear_grid, STASH_COLUMNS, STASH_ICON_SIZE))
+	inventory.add_child(_gear_grid)
 
 	# The salvage bin: drag gear in, get materials back — and study
 	# any enchantment the guild doesn't know yet.
@@ -380,7 +386,8 @@ func _build_right_tabs():
 	salvage_bin.screen = self
 	salvage_bin.target_kind = "salvage"
 	var salvage_style = _slot_style()
-	salvage_style.border_color = Color(0.55, 0.35, 0.25)
+	salvage_style.border_color = Color("be704d")
+	salvage_style.bg_color = Color("35201c")
 	salvage_bin.add_theme_stylebox_override("panel", salvage_style)
 	salvage_bin.anchor_top = 1.0
 	salvage_bin.anchor_bottom = 1.0
@@ -391,7 +398,8 @@ func _build_right_tabs():
 	salvage_bin.offset_bottom = -8
 	bin.add_child(salvage_bin)
 	_salvage_label = Label.new()
-	_salvage_label.text = "Salvage: drag gear here to break it down"
+	_salvage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_salvage_label.text = "Drag gear here to salvage it"
 	_salvage_label.add_theme_font_override("font", FONT)
 	_salvage_label.add_theme_font_size_override("font_size", 15)
 	_salvage_label.add_theme_color_override("font_color", DIM)
@@ -404,7 +412,9 @@ func _build_right_tabs():
 	skills_tab.name = "Skills"
 	tabs.add_child(skills_tab)
 	var skill_box = VBoxContainer.new()
-	skill_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	skill_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skill_box.add_theme_constant_override("separation", 14)
+	skill_box.add_child(_title("Techniques"))
 	skills_tab.add_child(skill_box)
 	var note = Label.new()
 	note.text = "Your attack follows your weapon. Right-click a skill to slot it."
@@ -412,13 +422,26 @@ func _build_right_tabs():
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	skill_box.add_child(note)
 	var grid = GridContainer.new()
-	grid.columns = 4
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 9)
 	skill_box.add_child(grid)
 	for skill in PlayerRoster.skill_catalog:
 		var icon = _make_icon("skill", skill, "catalog")
 		if Mastery.is_core(skill.skill_id):
 			icon.modulate = Color(0.55, 0.55, 0.55)
-		grid.add_child(icon)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", Gilt.box(Gilt.SLATE, Color("554d43"), 7))
+		grid.add_child(card)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		card.add_child(line)
+		line.add_child(icon)
+		var label := Gilt.body(skill.skill_name, 16, PARCHMENT)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(label)
 
 	# Forge tab: known recipes and the material stash. Materials are
 	# consumed; recipes are the camp's permanent knowledge.
@@ -764,7 +787,7 @@ func _priority_row(order: Array, index: int) -> Control:
 			enemy_name = template.enemy_name
 
 	var panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _slot_style())
+	panel.add_theme_stylebox_override("panel", Gilt.box(Gilt.SLATE, Gilt.EDGE, 10))
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
@@ -887,7 +910,7 @@ func _fill_library():
 
 func _make_tome_row(tome: Dictionary) -> Control:
 	var panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _slot_style())
+	panel.add_theme_stylebox_override("panel", Gilt.box(Gilt.SLATE, Gilt.EDGE, 10))
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
@@ -989,7 +1012,7 @@ func _fill_forge():
 	# Bottom padding: the pinned tooltip panels overlay the panel's
 	# lower third — let the scroll lift every shelf above them.
 	var spacer = Control.new()
-	spacer.custom_minimum_size = Vector2(0, 250)
+	spacer.custom_minimum_size = Vector2(0, 310)
 	_forge_box.add_child(spacer)
 
 	_refresh_forge_tooltip()
@@ -1061,7 +1084,7 @@ func _make_recipe_row(recipe: RecipeDefinition) -> Control:
 		chosen = ""
 
 	var panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _slot_style())
+	panel.add_theme_stylebox_override("panel", Gilt.box(Gilt.SLATE, Gilt.EDGE, 10))
 
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -1088,7 +1111,7 @@ func _make_recipe_row(recipe: RecipeDefinition) -> Control:
 	name_label.add_theme_font_override("font", FONT)
 	name_label.add_theme_font_size_override("font_size", 20)
 	name_label.add_theme_color_override(
-		"font_color", ItemQuality.color(recipe.result_quality)
+		"font_color", ItemQuality.color(recipe.result_quality).lightened(0.20)
 	)
 	info.add_child(name_label)
 	# One compact line: every cost colored by sufficiency. The pinned
@@ -1116,7 +1139,7 @@ func _make_recipe_row(recipe: RecipeDefinition) -> Control:
 	# Clicking the row selects it: the exact item this craft would
 	# forge stays pinned in the tooltip, compared against equipped gear.
 	if recipe.recipe_id == _forge_selected:
-		var highlight = _slot_style()
+		var highlight = Gilt.box(Color("283848"), Gilt.GOLD, 10)
 		highlight.border_color = Color(0.85, 0.72, 0.42)
 		panel.add_theme_stylebox_override("panel", highlight)
 	panel.gui_input.connect(func(input_event):
@@ -1145,11 +1168,12 @@ func _make_recipe_row(recipe: RecipeDefinition) -> Control:
 		row.add_child(picker)
 
 	var craft = Button.new()
+	Gilt.primary(craft)
 	craft.text = "Craft"
 	craft.add_theme_font_override("font", FONT)
 	craft.add_theme_font_size_override("font_size", 16)
 	craft.disabled = not PlayerRoster.can_craft(recipe, chosen)
-	craft.custom_minimum_size = Vector2(70, 38)
+	craft.custom_minimum_size = Vector2(90, 40)
 	craft.pressed.connect(func():
 		if PlayerRoster.craft(recipe, chosen) != null:
 			UiSounds.click()
@@ -1158,7 +1182,7 @@ func _make_recipe_row(recipe: RecipeDefinition) -> Control:
 	return panel
 
 func _build_tooltip():
-	_tooltip_compare_panel = _panel(660, -330, -520, -40, 0, 1, 1, 1)
+	_tooltip_compare_panel = _panel(-794, -328, -548, -36, 1, 1, 1, 1)
 	_tooltip_compare_panel.visible = false
 	_tooltip_compare_box = VBoxContainer.new()
 	_tooltip_compare_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1169,7 +1193,7 @@ func _build_tooltip():
 	_tooltip_compare_box.add_theme_constant_override("separation", 6)
 	_tooltip_compare_panel.add_child(_tooltip_compare_box)
 
-	_tooltip_panel = _panel(-580, -330, -40, -40, 1, 1, 1, 1)
+	_tooltip_panel = _panel(-794, -328, -68, -36, 1, 1, 1, 1)
 	_tooltip_panel.visible = false
 
 	var margin = MarginContainer.new()
@@ -1200,16 +1224,18 @@ func _build_tooltip():
 
 func _build_close_button():
 	var btn = Button.new()
-	btn.text = "X"
+	btn.text = "×"
+	btn.theme = Gilt.controls()
+	btn.tooltip_text = "Close"
 	btn.add_theme_font_override("font", FONT)
 	btn.add_theme_font_size_override("font_size", 26)
 	btn.add_theme_color_override("font_color", PARCHMENT)
 	btn.anchor_left = 1
 	btn.anchor_right = 1
 	btn.offset_left = -52
-	btn.offset_top = 8
+	btn.offset_top = 44
 	btn.offset_right = -12
-	btn.offset_bottom = 44
+	btn.offset_bottom = 84
 	btn.pressed.connect(close)
 	add_child(btn)
 
@@ -1219,7 +1245,8 @@ func _make_icon(kind, res, origin) -> LoadoutIcon:
 	icon.kind = kind
 	icon.res = res
 	icon.origin = origin
-	icon.custom_minimum_size = Vector2(STASH_ICON_SIZE, STASH_ICON_SIZE)
+	var side := STASH_ICON_SIZE if origin in ["stash", "catalog"] else SLOT_SIZE - 6
+	icon.custom_minimum_size = Vector2(side, side)
 	return icon
 
 # --- Refresh ---------------------------------------------------------
@@ -1356,6 +1383,7 @@ func _fill_skill_slots():
 
 func _fill_gear_grid():
 	_clear(_gear_grid)
+	_stock.text = "Guild Stash    ·    %d" % PlayerRoster.gear_stash.size()
 	for gear in PlayerRoster.gear_stash:
 		_gear_grid.add_child(_make_icon("gear", gear, "stash"))
 
@@ -1375,24 +1403,21 @@ func _update_preview():
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
-	var key_light = DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-35, -28, 0)
-	key_light.light_energy = 1.15
-	vp.add_child(key_light)
+	PortraitStage.dress(vp)
 
 	var camera = Camera3D.new()
-	camera.fov = 30
+	camera.fov = 32
 	var env = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.75, 0.78, 0.9)
-	env.ambient_light_energy = 0.85
+	env.ambient_light_energy = 0.55
 	camera.environment = env
 	vp.add_child(camera)
-	camera.position = Vector3(0, 0.72, 2.7)
-	camera.look_at_from_position(camera.position, Vector3(0, 0.62, 0))
+	camera.position = Vector3(0, 1.06, 3.17)
+	camera.look_at_from_position(camera.position, Vector3(0, 0.59, 0))
 
 	_preview_rig = ActorFactory3D.build_hero(hero.equipped,
 		hero.model_scene.resource_path if hero.model_scene else "")
@@ -1497,6 +1522,7 @@ func show_tooltip(kind, res):
 
 	_tooltip_panel.visible = true
 	_tooltip_compare_panel.visible = _tooltip_compare_box.get_child_count() > 0
+	_tooltip_panel.offset_left = -542 if _tooltip_compare_panel.visible else -794
 
 func hide_tooltip():
 	if _tooltip_panel:
@@ -1505,16 +1531,19 @@ func hide_tooltip():
 		_tooltip_compare_panel.visible = false
 
 func _clear_tooltips():
-	_clear(_tooltip_left)
-	_clear(_tooltip_right)
-	_clear(_tooltip_compare_box)
+	# A queued label is still counted this frame. Detach labels first so
+	# a skill tooltip never inherits the preceding item's comparison column.
+	for column in [_tooltip_left, _tooltip_right, _tooltip_compare_box]:
+		for line in column.get_children():
+			column.remove_child(line)
+			line.queue_free()
 
 func _tip_line(text, color := PARCHMENT, size := 20, column := 0):
 	var box = _tooltip_left if column == 0 else _tooltip_right
 	var l = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", color.lightened(0.22) if color.get_luminance() < 0.25 else color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(l)
 
@@ -1522,7 +1551,7 @@ func _tip_cmp(text, color := PARCHMENT, size := 20):
 	var l = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", color.lightened(0.22) if color.get_luminance() < 0.25 else color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tooltip_compare_box.add_child(l)
 
@@ -1868,7 +1897,7 @@ func _process(delta):
 		_carry_visual.global_position = m - _carry_visual.size * 0.5
 
 	# Gentle idle + sway so the 3D preview reads as alive.
-	if is_instance_valid(_preview_rig):
+	if visible and is_instance_valid(_preview_rig):
 		_preview_time += delta
 		_preview_rig.pose_idle(_preview_time)
 		_preview_rig.rotation.y = 0.4 * sin(_preview_time * 0.4)

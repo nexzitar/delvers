@@ -31,4 +31,6 @@ func _ready():
 		not loadout.can_accept("skill_view",
 			{"kind": "skill", "res": any_skill, "origin": "catalog"}))
 
+	camp.queue_free()
+	await get_tree().create_timer(0.3, true, false, true).timeout
 	get_tree().quit()
