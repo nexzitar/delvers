@@ -6,6 +6,9 @@ class_name TheaterController3D
 ## events plus derived animation cues, so melee contact lands ON the
 ## DAMAGE event); rig poses are driven continuously from _process.
 
+const Gilt = preload("res://scripts/ui/guild_theme.gd")
+const Cutaway = preload("res://scripts/theater3d/cutaway.gdshader")
+var _stone: Array[ShaderMaterial] = []
 const TargetArrow3D = preload("res://scripts/theater3d/target_arrow_3d.gd")
 const AoeTelegraph3D = preload("res://scripts/theater3d/aoe_telegraph_3d.gd")
 const DelverRig = preload("res://scripts/theater3d/delver_rig.gd")
@@ -56,7 +59,7 @@ const SWING_LEAD := 0.475
 const SLIME_LEAD := 0.4
 ## Angled off the battle axis so the line of fight runs diagonally
 ## across the screen instead of hiding under the sidebar panels.
-const CAMERA_OFFSET := Vector3(0.55, 0.63, 0.76)
+const CAMERA_OFFSET := Vector3(0.55, 0.75, 0.76)
 
 const HERO_ARROW_COLOR := Color(0.92, 0.76, 0.3, 0.75)
 const ENEMY_ARROW_COLOR := Color(0.85, 0.32, 0.25, 0.75)
@@ -664,7 +667,9 @@ func _play_death(event):
 	state.anim_t = 0.0
 	for status_id in state.badges.keys():
 		_remove_badge(state, status_id)
-	sidebars_by_entity[event.target_id].mark_dead(event.target_id)
+	# An unseen pack has no roster row until its first wake event.
+	if sidebars_by_entity.has(event.target_id):
+		sidebars_by_entity[event.target_id].mark_dead(event.target_id)
 	var arrow = arrows.get(event.target_id)
 	if arrow:
 		arrow.queue_free()
@@ -926,7 +931,9 @@ func _update_camera(delta):
 	var goal = center + bearing * distance
 	var blend = 1.0 - exp(-2.5 * delta)
 	camera.position = camera.position.lerp(goal, blend)
-	camera.look_at(center + Vector3(0, 0.9, 0))
+	camera.look_at(center + Vector3(0, 0.78, 0))
+	for stone in _stone:
+		stone.set_shader_parameter("focus", center)
 
 # --- Presentation helpers -----------------------------------------------
 
@@ -1042,7 +1049,6 @@ func _spawn_floating_text(at: Vector3, text: String, color: Color, size_mult := 
 		.set_ease(Tween.EASE_IN)
 	tween.tween_callback(label.queue_free)
 
-## Fades a "Room N of 10" banner at the top as the fight opens.
 ## The display name of a room: its place name in a delve, its number
 ## on a plain arena.
 func _place_name(room: int) -> String:
@@ -1050,6 +1056,7 @@ func _place_name(room: int) -> String:
 		return _layout.room_names[room - 1]
 	return "Room %d" % room
 
+## Keep the current room and depth visible between encounters.
 func _show_room_banner(room: int):
 	if room == _last_banner_room:
 		return
@@ -1061,30 +1068,25 @@ func _show_room_banner(room: int):
 	_banner_layer = layer
 	layer.layer = 11
 	add_child(layer)
-	var label := Label.new()
-	var tier_tag = ""
-	if PlayerRoster.current_tier > 1:
-		tier_tag = " " + ["", "", "II", "III", "IV", "V"][PlayerRoster.current_tier]
-	label.text = "%s%s  -  %s  (%d of %d)" % [
-		dungeon().dungeon_name, tier_tag, _place_name(room),
-		room, dungeon().length]
-	label.anchor_left = 0.0
-	label.anchor_right = 1.0
-	label.offset_top = 40
-	label.offset_bottom = 110
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", FONT)
-	label.add_theme_font_size_override("font_size", 52)
-	label.add_theme_color_override("font_color", Color(0.85, 0.72, 0.42))
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 10)
-	label.modulate.a = 0.0
-	layer.add_child(label)
-	var tween := create_tween()
-	tween.tween_property(label, "modulate:a", 1.0, 0.5)
-	tween.tween_interval(1.8)
-	tween.tween_property(label, "modulate:a", 0.0, 0.6)
-	tween.tween_callback(layer.queue_free)
+	var pane := PanelContainer.new()
+	pane.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pane.offset_left = -222
+	pane.offset_right = 222
+	pane.offset_top = 14
+	pane.offset_bottom = 14
+	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pane.add_theme_stylebox_override("panel", Gilt.box(Color("08111eea"), Gilt.BRASS, 8))
+	layer.add_child(pane)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	pane.add_child(column)
+	var location := Gilt.body("%s    ·    Tier %d    ·    %d / %d" % [
+		dungeon().dungeon_name, PlayerRoster.current_tier, room, dungeon().length], 15)
+	location.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(location)
+	column.add_child(Gilt.heading(_place_name(room), 25))
+	pane.modulate.a = 0.0
+	pane.create_tween().tween_property(pane, "modulate:a", 1.0, 0.28)
 
 ## A pack noticed the party: wake its actors and reveal them in the
 ## enemy panel.
@@ -1820,7 +1822,7 @@ func _build_architecture(arena, shown: Array[Vector2i], blocked_set: Dictionary)
 	while not stack.is_empty():
 		var node = stack.pop_back()
 		if node is MeshInstance3D:
-			kit_meshes[String(node.name)] = _themed_mesh(node.mesh, palette)
+			kit_meshes[String(node.name)] = _themed_mesh(node.mesh, palette, String(node.name))
 		stack.append_array(node.get_children())
 	kit.free()
 
@@ -1948,7 +1950,7 @@ func _pack_family(pack: Dictionary) -> String:
 
 ## Kit meshes carry solid Arch* materials; dye them to the theme the
 ## same way garment surfaces dye (per-surface, by material name).
-func _themed_mesh(mesh: Mesh, palette: Dictionary) -> Mesh:
+func _themed_mesh(mesh: Mesh, palette: Dictionary, kind: String) -> Mesh:
 	var themed = mesh.duplicate()
 	for si in themed.get_surface_count():
 		var mat = themed.surface_get_material(si)
@@ -1962,7 +1964,15 @@ func _themed_mesh(mesh: Mesh, palette: Dictionary) -> Mesh:
 			tinted.albedo_color = palette.trim
 		elif mat_name.contains("Primary"):
 			tinted.albedo_color = palette.primary
-		themed.surface_set_material(si, tinted)
+		if kind.begins_with("Wall") or kind in ["Arch", "Pillar"]:
+			var stone := ShaderMaterial.new()
+			stone.shader = Cutaway
+			stone.set_shader_parameter("stone", tinted.albedo_color)
+			stone.set_shader_parameter("arch", 1.0 if kind == "Arch" else 0.0)
+			_stone.append(stone)
+			themed.surface_set_material(si, stone)
+		else:
+			themed.surface_set_material(si, tinted)
 	return themed
 
 func _setup_ui():
@@ -1971,36 +1981,35 @@ func _setup_ui():
 
 	hero_sidebar = BattleSidebar.new()
 	hero_sidebar.title = "Delvers"
-	hero_sidebar.position = Vector2(12, 12)
-	hero_sidebar.size = Vector2(260, 876)
-	layer.add_child(hero_sidebar)
-
 	enemy_sidebar = BattleSidebar.new()
 	enemy_sidebar.title = "Enemies"
 	enemy_sidebar.group_meters = true
 	enemy_sidebar.group_units = true
-	enemy_sidebar.position = Vector2(1328, 12)
-	enemy_sidebar.size = Vector2(260, 876)
-	layer.add_child(enemy_sidebar)
+	for side in [hero_sidebar, enemy_sidebar]:
+		side.custom_minimum_size = Vector2(282, 0)
+		side.set_anchors_preset(Control.PRESET_TOP_LEFT if side == hero_sidebar else Control.PRESET_TOP_RIGHT)
+		side.offset_left = 16 if side == hero_sidebar else -298
+		side.offset_top = 16
+		layer.add_child(side)
 
-	# Replay speed: the player's clock, not the sim's.
+	# Keep speed out of the way of the room name, including on wider displays.
 	var speed_row := HBoxContainer.new()
-	speed_row.position = Vector2(744, 16)
-	speed_row.add_theme_constant_override("separation", 6)
+	speed_row.theme = Gilt.controls()
+	speed_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	speed_row.offset_left = -91
+	speed_row.offset_right = 91
+	speed_row.offset_top = -56
+	speed_row.offset_bottom = -18
+	speed_row.add_theme_constant_override("separation", 5)
 	layer.add_child(speed_row)
-	var speed_buttons := {}
+	var group := ButtonGroup.new()
 	for speed in [1.0, 2.0, 3.0]:
 		var b := Button.new()
 		b.text = "%d×" % int(speed)
-		b.custom_minimum_size = Vector2(34, 30)
+		b.custom_minimum_size = Vector2(57, 38)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_color_override("font_color",
-			Color(0.85, 0.72, 0.42) if speed == 1.0 else Color(0.55, 0.5, 0.42))
-		speed_buttons[speed] = b
-		b.pressed.connect(func():
-			replay_speed = speed
-			for sp in speed_buttons:
-				speed_buttons[sp].add_theme_color_override("font_color",
-					Color(0.85, 0.72, 0.42) if sp == speed
-					else Color(0.55, 0.5, 0.42)))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = speed == replay_speed
+		b.pressed.connect(func(): replay_speed = speed)
 		speed_row.add_child(b)

@@ -89,6 +89,9 @@ static func _render(key: String, rig: Node3D, host: Node) -> Texture2D:
 
 	if rig.get_parent() == null:
 		vp.add_child(rig)
+	# Enter the tree before measuring. Bone-mounted gear such as Wren’s
+	# bow otherwise inflates the unposed bounds above the hair.
+	host.add_child(vp)
 	# Bust framing for humanoids, whole-blob framing for slimes.
 	if rig is SlimeRig:
 		camera.position = Vector3(0, 0.42, 1.35) * maxf(rig.scale.y, 1.0)
@@ -104,14 +107,13 @@ static func _render(key: String, rig: Node3D, host: Node) -> Texture2D:
 		# Distance follows the smaller extent: wide-headed goblins need
 		# the full height back-off, tall narrow delvers sit closer.
 		var face_y = h * 0.75
-		camera.position = Vector3(0, face_y + 0.05, minf(h, box.size.x) * 1.15)
+		camera.position = Vector3(0, face_y + 0.05, clampf(box.size.x, h * 0.75, h) * 1.15)
 		camera.look_at_from_position(camera.position, Vector3(0, face_y, 0))
 	else:
 		var head_y = 0.9 * rig.scale.y
 		camera.position = Vector3(0, head_y + 0.06, 0.98 * rig.scale.y)
 		camera.look_at_from_position(camera.position, Vector3(0, head_y, 0))
 
-	host.add_child(vp)
 	if OS.has_environment("PORTRAIT_DEBUG"):
 		print("PORTRAIT %s box=%s cam=%s" % [key, _rig_aabb(rig), camera.position])
 	await RenderingServer.frame_post_draw

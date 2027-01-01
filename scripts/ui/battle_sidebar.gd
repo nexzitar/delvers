@@ -4,12 +4,11 @@ class_name BattleSidebar
 ## Side panel listing one team's units (portrait, name, health and
 ## mana) with a WoW-style damage meter at the bottom.
 
-const FONT = preload("res://art/fonts/Herculanum.ttf")
+const Gilt = preload("res://scripts/ui/guild_theme.gd")
 
-const NAME_COLOR = Color(0.84, 0.72, 0.45)
-const HP_FILL = Color(0.33, 0.6, 0.24)
-const MANA_FILL = Color(0.23, 0.42, 0.78)
-const BAR_BG = Color(0.07, 0.07, 0.09, 0.9)
+const HP_FILL = Color("247c65")
+const MANA_FILL = Color("3864ad")
+const BAR_BG = Color("040a14")
 const DEAD_TINT = Color(0.45, 0.38, 0.38, 0.8)
 const METER_TEXT = Color(0.96, 0.94, 0.88)
 const METER_OUTLINE = Color(0.05, 0.05, 0.06)
@@ -47,31 +46,27 @@ var unit_list: VBoxContainer
 var meter_list: VBoxContainer
 
 func _ready():
-
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.045, 0.06, 0.82)
-	style.border_color = Color(0.35, 0.28, 0.16, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", style)
-
-	var root = VBoxContainer.new()
+	var accent := Color("c07959") if group_units else Color("5fae9e")
+	Gilt.frame(self, 18, Color("09121eec"), accent)
+	minimum_size_changed.connect(reset_size)
+	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 8)
 	add_child(root)
-
-	root.add_child(_make_label(title, 22, NAME_COLOR, HORIZONTAL_ALIGNMENT_CENTER))
+	root.add_child(Gilt.heading(title, 22, Gilt.RED if group_units else Gilt.TEAL))
 
 	unit_list = VBoxContainer.new()
-	unit_list.add_theme_constant_override("separation", 8)
+	unit_list.add_theme_constant_override("separation", 7)
 	root.add_child(unit_list)
-
-	var spacer = Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(spacer)
-
-	root.add_child(_make_label("Damage", 18, NAME_COLOR, HORIZONTAL_ALIGNMENT_CENTER))
-
+	var rule := ColorRect.new()
+	rule.color = Color(accent, 0.52)
+	rule.custom_minimum_size.y = 1
+	root.add_child(rule)
+	var sub := HBoxContainer.new()
+	root.add_child(sub)
+	var legend := Gilt.body("Damage", 14, Gilt.GOLD)
+	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.add_child(legend)
+	sub.add_child(Gilt.body("Total  (avg)" if group_units else "Total  (DPS)", 13))
 	meter_list = VBoxContainer.new()
 	meter_list.add_theme_constant_override("separation", 4)
 	root.add_child(meter_list)
@@ -144,7 +139,11 @@ func _build_unit_row(event, key, hide_mana: bool):
 	portrait.custom_minimum_size = Vector2(44, 44)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(portrait)
+	var mount := PanelContainer.new()
+	mount.add_theme_stylebox_override("panel", Gilt.box(Gilt.SLATE, Gilt.EDGE, 2))
+	mount.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(mount)
+	mount.add_child(portrait)
 	_apply_portrait(portrait, event)
 
 	var info = VBoxContainer.new()
@@ -154,13 +153,13 @@ func _build_unit_row(event, key, hide_mana: bool):
 
 	var unit_name = _make_label(
 		event.entity_name if not group_units or event.team != CombatEntity.Team.ENEMY
-		else String(event.template.enemy_name), 15, NAME_COLOR)
+		else String(event.template.enemy_name), 16, Gilt.PAPER)
 	info.add_child(unit_name)
 
-	var hp = _make_stat_bar(HP_FILL, 16, 12)
+	var hp = _make_stat_bar(Color("a54332") if group_units else HP_FILL, 18, 13)
 	info.add_child(hp.bar)
 
-	var mana = _make_stat_bar(MANA_FILL, 12, 10)
+	var mana = _make_stat_bar(MANA_FILL, 15, 11)
 	mana.bar.visible = event.max_mana > 0
 	info.add_child(mana.bar)
 
@@ -177,6 +176,8 @@ func _build_unit_row(event, key, hide_mana: bool):
 
 ## Portraits render from the unit's actual 3D rig (one frame late).
 func _apply_portrait(rect: TextureRect, event):
+	if DisplayServer.get_name() == "headless":
+		return
 	var texture = await Portrait3D.from_spawn(event, self)
 	if is_instance_valid(rect) and texture:
 		rect.texture = texture
@@ -255,7 +256,7 @@ func _add_meter_row(entity_id, entity_name):
 	var color = METER_COLORS[meter_rows.size() % METER_COLORS.size()]
 
 	var bar = ProgressBar.new()
-	bar.custom_minimum_size = Vector2(0, 18)
+	bar.custom_minimum_size = Vector2(0, 21)
 	bar.show_percentage = false
 	bar.max_value = 1.0
 	bar.value = 0.0
@@ -266,13 +267,13 @@ func _add_meter_row(entity_id, entity_name):
 	bar.add_theme_stylebox_override("background", bg)
 
 	var fill = StyleBoxFlat.new()
-	fill.bg_color = color
+	fill.bg_color = color.darkened(0.39)
 	fill.set_corner_radius_all(3)
 	bar.add_theme_stylebox_override("fill", fill)
 
 	var name_label = _make_label(
-		entity_name, 13, METER_TEXT,
-		HORIZONTAL_ALIGNMENT_LEFT, METER_OUTLINE, 4
+		entity_name, 14, METER_TEXT,
+		HORIZONTAL_ALIGNMENT_LEFT, METER_OUTLINE, 3
 	)
 	name_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	name_label.offset_left = 5
@@ -281,8 +282,8 @@ func _add_meter_row(entity_id, entity_name):
 	bar.add_child(name_label)
 
 	var value_label = _make_label(
-		"", 13, METER_TEXT,
-		HORIZONTAL_ALIGNMENT_RIGHT, METER_OUTLINE, 4
+		"", 14, METER_TEXT,
+		HORIZONTAL_ALIGNMENT_RIGHT, METER_OUTLINE, 3
 	)
 	value_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	value_label.offset_right = -5
@@ -317,6 +318,7 @@ func _refresh_meter():
 		else:
 			var dps = total / max(_frozen_at.get(key, encounter_time), 0.1)
 			row.value.text = "%d (%.1f)" % [total, dps]
+		row.name.offset_right = -row.value.get_theme_font("font").get_string_size(row.value.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x - 12
 		meter_list.move_child(row.bar, i)
 
 func _make_label(
@@ -328,7 +330,7 @@ func _make_label(
 
 	var label = Label.new()
 	label.text = text
-	label.add_theme_font_override("font", FONT)
+	label.clip_text = true
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", outline_color)

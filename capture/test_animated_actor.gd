@@ -27,6 +27,7 @@ func _build_model() -> PackedScene:
 	player.add_animation_library("", lib)
 	var packed := PackedScene.new()
 	packed.pack(root)
+	root.free()
 	return packed
 
 func _ready():

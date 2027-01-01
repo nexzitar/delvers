@@ -9,6 +9,7 @@ func _ready():
 	PlayerRoster._build_stash()
 	PlayerRoster.start_delve()
 	var theater = load("res://scenes/theater/battle_theater_3d.tscn").instantiate()
+	theater.get_node("Music").free()  # This fixture only inspects visual cues.
 	add_child(theater)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -52,5 +53,7 @@ func _ready():
 	rig.free()
 	theater._spawn_shockwave(Vector3.ZERO)
 
+	theater.queue_free()
+	await get_tree().process_frame
 	print("PASS theater fx")
 	get_tree().quit()

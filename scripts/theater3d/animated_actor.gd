@@ -483,6 +483,7 @@ func _mount_worn_model(gear_id: String) -> bool:
 				found.append(node)
 			stack.append_array(node.get_children())
 		for mesh_inst in found:
+			mesh_inst.owner = null  # Runtime clothing no longer belongs to the imported scene.
 			mesh_inst.get_parent().remove_child(mesh_inst)
 			_skeleton.add_child(mesh_inst)
 			mesh_inst.skeleton = NodePath("..")
