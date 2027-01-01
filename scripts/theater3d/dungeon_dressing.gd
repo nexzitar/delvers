@@ -151,7 +151,9 @@ func _pave(p: Vector3, tile: Vector2i):
 func _border(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, lamp: bool):
 	if _palette == "forest":
 		_wood(p, n, t)
-	if lamp:
+	elif _palette == "nest":
+		_nest(p, n, t, anchor, lamp)
+	if lamp and _palette != "nest":
 		_lantern(p + n * 0.24 + UP * 1.3, n, t, anchor)
 	for i in _random.randi_range(1, 3):
 		var size := _r(0.037, 0.17)
@@ -208,3 +210,54 @@ func ground_actor(rig: Node3D):
 	contact.shade(p, X * 0.53, Z * 0.44, 0.62)
 	contact.shade(p + UP * 0.001 + Z * 0.1, X * 0.29, Z * 0.35, 0.54)
 	contact.build_shadows(rig)
+
+func _nest(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, beacon: bool):
+	var base := p + n * 0.15
+	var shell := Color("9088a7")
+	var crag := Color("493553")
+	_edge.stone(p + UP * 1.86 - n * 0.19, Vector3(0.64, _r(0.28, 0.84), 0.61), crag, p.x)
+	_edge.stone(base, Vector3(0.42, _r(0.22, 0.61), 0.32), crag, p.z)
+	if beacon:
+		# Fan of quartz, with a blue core, purple stems and broken tips.
+		for i in 5:
+			var a := base + t * (i - 2) * 0.13 + n * _r(0.05, 0.25)
+			var end := a + t * (i - 2) * 0.15 + n * 0.08 + UP * (1.58 - 0.42 * absi(i - 2) + _r(-0.15, 0.14))
+			var radius := 0.126 if i != 2 else 0.17
+			_edge.anchor(anchor, 0.18)
+			_edge.pole(a, a.lerp(end, 0.57), radius * 0.69, radius, Color("73559a"), 5)
+			_edge.anchor(anchor, 0.79)
+			_edge.pole(a.lerp(end, 0.57), end, radius, radius * 0.76, Color("368dbd"), 5)
+			_edge.anchor(anchor, 1.25)
+			_edge.pole(end, end + (end - a).normalized() * 0.28, radius * 0.76, 0.0, Color("8fe7ff"), 5)
+		_lamps.append(base + UP * 1.28 + n * 0.55)
+	elif _random.randf() < 0.27:
+		for i in 3:
+			var size := _r(0.1, 0.18)
+			var egg := base + t * (i - 1) * 0.22 + n * _r(0.18, 0.31)
+			_edge.stone(egg, Vector3(1.0, 1.73, 1.0) * size, shell, p.z + i)
+			_edge.pole(egg + UP * size, egg + UP * (size + 0.022), size, size, Color("51305a"), 6)
+	else:
+		# Six radii, three sagging spans on each side of the hub.
+		var hub := base + UP * _r(0.68, 1.33) + n * 0.125
+		var silk := Color("a8a6bf")
+		_edge.anchor(anchor, 0.15)
+		var prev := Vector3.ZERO
+		var start := Vector3.ZERO
+		for j in 8:
+			var angle := j * TAU / 7.0 + 0.22
+			var spoke := base + t * cos(angle) * 0.66 + UP * (1.12 + sin(angle) * 0.93)
+			if j == 0:
+				start = spoke
+			if j == 7:
+				spoke = start
+			else:
+				_edge.pole(hub, spoke, 0.009, 0.016, silk, 3, Color.TRANSPARENT, false)
+			if j > 0:
+				for k in [0.25, 0.49, 0.78]:
+					var a := hub.lerp(prev, k)
+					var b := hub.lerp(spoke, k)
+					var sag := a.lerp(b, 0.5).lerp(hub, 0.13) - UP * 0.03
+					_edge.pole(a, sag, 0.008, 0.007, silk, 3, Color.TRANSPARENT, false)
+					_edge.pole(b, sag, 0.008, 0.007, silk, 3, Color.TRANSPARENT, false)
+			prev = spoke
+	_edge.anchor(anchor)

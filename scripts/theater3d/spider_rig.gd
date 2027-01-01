@@ -4,6 +4,7 @@ extends Node3D
 ## pivots, red eyes and a venom-green abdomen marking. Faces +Z, and
 ## shares the slime family's pose API (idle/travel/attack/death).
 
+const Batch = preload("res://scripts/camp/camp_mesh.gd")
 const Builder = preload("res://scripts/theater3d/delver_builder.gd")
 
 const ATTACK_T := 0.8
@@ -51,13 +52,23 @@ func _init(opts := {}):
 	var rear := Builder._add(body, abdomen, chitin_dark, Vector3(0, 0.05, -0.16))
 	rear.scale = Vector3(1.3, 1.05, 1.35) if bulky else Vector3(1.0, 0.85, 1.15)
 
-	# Venom-green marking hugging the abdomen's back.
-	Builder._box(body, Vector3(0.08, 0.015, 0.12), marking, Vector3(0, 0.2 + (0.06 if bulky else 0.0), -0.16))
+	# Two paired chevrons follow the curved abdomen. Keep each species'
+	# own pigment so the small forms read even in the roster.
+	var shell := Batch.new()
+	var crown := Vector3(0, 0.05, -0.16)
+	for step in [0.10, -0.38]:
+		for side in SIDES:
+			var a := crown + Vector3(0, 0.209, step * 0.2) * rear.scale
+			var b := crown + Vector3(0.148 * side, 0.144, (step - 0.24) * 0.2) * rear.scale
+			shell.tri(a, b, a + Vector3(0, -0.008, -0.071), marking, Vector3.UP)
+	shell.build(body, "Carapace", false, true)
 
 	# Eyes and fangs up front.
 	for side in [-1, 1]:
-		Builder._box(body, Vector3(0.035, 0.035, 0.02), eye_color,
+		var eye := Builder._box(body, Vector3(0.042, 0.04, 0.026), eye_color,
 			Vector3(side * 0.05, 0.06, 0.27))
+		eye.material_override.emission_enabled = true
+		eye.material_override.emission = eye_color
 		var fang := CylinderMesh.new()
 		fang.top_radius = 0.018
 		fang.bottom_radius = 0.0
@@ -75,16 +86,16 @@ func _init(opts := {}):
 			pivot.position = Vector3(side * 0.08, 0.05, 0.12 - i * 0.11)
 			pivot.rotation.y = -side * FAN[i]
 			body.add_child(pivot)
-			var upper := Builder._box(
-				pivot, Vector3(0.2 if bulky else 0.26, 0.03 if bulky else 0.024, 0.03 if bulky else 0.024), chitin,
-				Vector3(side * (0.1 if bulky else 0.13), 0.07, 0)
-			)
-			upper.rotation.z = side * -0.6
-			var lower := Builder._box(
-				pivot, Vector3(0.03 if bulky else 0.024, 0.24 if bulky else 0.3, 0.03 if bulky else 0.024), chitin_dark,
-				Vector3(side * (0.19 if bulky else 0.25), -0.07, 0)
-			)
-			lower.rotation.z = side * 0.28
+			# Keep both segments on one existing pivot. Join at an actual
+			# knee and taper the shin right down to the floor.
+			var leg := Batch.new()
+			var knee := Vector3(side * (0.16 if bulky else 0.22), 0.11 + 0.035 * sin(i), 0)
+			var foot := Vector3(side * (0.25 if bulky else 0.32), -0.269, 0)
+			var thick := 0.044 if bulky else 0.029
+			leg.pole(Vector3.ZERO, knee, thick, thick * 0.81, chitin, 5)
+			leg.pole(knee, knee.lerp(foot, 0.21), thick * 1.08, thick * 0.91, marking.darkened(0.21), 5)
+			leg.pole(knee.lerp(foot, 0.21), foot, thick, 0.005, chitin_dark, 5)
+			leg.build(pivot, "Leg")
 			row.append(pivot)
 		legs.append(row)
 

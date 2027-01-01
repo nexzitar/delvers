@@ -93,7 +93,10 @@ static func _render(key: String, rig: Node3D, host: Node) -> Texture2D:
 	# bow otherwise inflates the unposed bounds above the hair.
 	host.add_child(vp)
 	# Bust framing for humanoids, whole-blob framing for slimes.
-	if rig is SlimeRig:
+	if rig is ActorFactory3D.SpiderRig:
+		var unit := rig.scale.y
+		camera.look_at_from_position(Vector3(0.45, 0.65, 1.35) * unit, Vector3(0, 0.23, 0) * unit)
+	elif rig is SlimeRig:
 		camera.position = Vector3(0, 0.42, 1.35) * maxf(rig.scale.y, 1.0)
 		camera.look_at_from_position(
 			camera.position, Vector3(0, 0.26 * rig.scale.y, 0)

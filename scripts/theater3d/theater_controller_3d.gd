@@ -160,7 +160,7 @@ var _party_indices := []
 ## (ArchPrimary/ArchSecondary/ArchTrim tint like garment surfaces).
 const ARCH_THEMES := {
 	"forest": {"primary": Color(0.3, 0.32, 0.28), "secondary": Color(0.22, 0.25, 0.21), "trim": Color(0.34, 0.42, 0.28)},
-	"nest": {"primary": Color(0.3, 0.24, 0.3), "secondary": Color(0.2, 0.16, 0.21), "trim": Color(0.74, 0.7, 0.6)},
+	"nest": {"primary": Color(0.3, 0.24, 0.3), "secondary": Color(0.2, 0.16, 0.21), "trim": Color("534666")},
 	"workshop": {"primary": Color(0.33, 0.29, 0.23), "secondary": Color(0.25, 0.21, 0.16), "trim": Color(0.55, 0.43, 0.22)},
 }
 
@@ -1532,12 +1532,12 @@ func _setup_world(arena):
 		else Color("140e14") if nest else Color("0d1118")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8a7450") if workshop \
-		else Color("7a5e6e") if nest else Color("66748e")
+		else Color("8774a4") if nest else Color("66748e")
 	env.ambient_light_energy = 0.43
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color("1d160c") if workshop \
-		else Color("1c1218") if nest else Color("131a22")
+		else Color("201634") if nest else Color("131a22")
 	env.fog_density = 0.024 if nest else 0.019
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -1547,7 +1547,7 @@ func _setup_world(arena):
 	moon.rotation_degrees = Vector3(-52, -30, 0)
 	moon.light_energy = 0.66 if nest else 0.70
 	moon.light_color = Color(1.0, 0.8, 0.55) if workshop \
-		else Color(1.0, 0.86, 0.72) if nest else Color(0.82, 0.88, 1.0)
+		else Color(0.71, 0.77, 1.0) if nest else Color(0.82, 0.88, 1.0)
 	moon.shadow_enabled = true
 	moon.shadow_opacity = 0.46
 	moon.directional_shadow_max_distance = 25.0
@@ -1558,7 +1558,7 @@ func _setup_world(arena):
 	fill.rotation_degrees = Vector3(-18, 140, 0)
 	fill.light_energy = 0.22
 	fill.light_color = Color(0.7, 0.55, 0.3) if workshop \
-		else Color(0.6, 0.45, 0.6) if nest else Color(0.55, 0.7, 0.55)
+		else Color("d678a2") if nest else Color(0.55, 0.7, 0.55)
 	add_child(fill)
 
 	var center = to_world(Vector2(
@@ -1919,6 +1919,10 @@ func _build_architecture(arena, shown: Array[Vector2i], blocked_set: Dictionary)
 			prop.mesh = kit_meshes[props[k]]
 			prop.position = world_at(spot)
 			prop.rotation.y = angle + PI
+			if props[k] == "Web":
+				# Loose silk lies on the path. Wall webs hang from anchors.
+				prop.rotation.x = -PI * 0.5
+				prop.position.y += 0.028
 			add_child(prop)
 
 	# The landmark: the thing this dungeon is remembered by.
