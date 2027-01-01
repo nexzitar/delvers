@@ -161,7 +161,7 @@ var _party_indices := []
 const ARCH_THEMES := {
 	"forest": {"primary": Color(0.3, 0.32, 0.28), "secondary": Color(0.22, 0.25, 0.21), "trim": Color(0.34, 0.42, 0.28)},
 	"nest": {"primary": Color(0.3, 0.24, 0.3), "secondary": Color(0.2, 0.16, 0.21), "trim": Color("534666")},
-	"workshop": {"primary": Color(0.33, 0.29, 0.23), "secondary": Color(0.25, 0.21, 0.16), "trim": Color(0.55, 0.43, 0.22)},
+	"workshop": {"primary": Color("414351"), "secondary": Color("2f313b"), "trim": Color("6e5038")},
 }
 
 ## Continuous delve: the compiled layout being walked, sidebar entries
@@ -1531,12 +1531,12 @@ func _setup_world(arena):
 	env.background_color = Color("16120a") if workshop \
 		else Color("140e14") if nest else Color("0d1118")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8a7450") if workshop \
+	env.ambient_light_color = Color("607187") if workshop \
 		else Color("8774a4") if nest else Color("66748e")
 	env.ambient_light_energy = 0.43
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color("1d160c") if workshop \
+	env.fog_light_color = Color("18212c") if workshop \
 		else Color("201634") if nest else Color("131a22")
 	env.fog_density = 0.024 if nest else 0.019
 	var world_env := WorldEnvironment.new()
@@ -1546,7 +1546,7 @@ func _setup_world(arena):
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-52, -30, 0)
 	moon.light_energy = 0.66 if nest else 0.70
-	moon.light_color = Color(1.0, 0.8, 0.55) if workshop \
+	moon.light_color = Color("c3daef") if workshop \
 		else Color(0.71, 0.77, 1.0) if nest else Color(0.82, 0.88, 1.0)
 	moon.shadow_enabled = true
 	moon.shadow_opacity = 0.46
@@ -1557,7 +1557,7 @@ func _setup_world(arena):
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-18, 140, 0)
 	fill.light_energy = 0.22
-	fill.light_color = Color(0.7, 0.55, 0.3) if workshop \
+	fill.light_color = Color("8dadc6") if workshop \
 		else Color("d678a2") if nest else Color(0.55, 0.7, 0.55)
 	add_child(fill)
 
@@ -1982,6 +1982,12 @@ func _themed_mesh(mesh: Mesh, palette: Dictionary, kind: String) -> Mesh:
 			tinted.albedo_color = palette.trim
 		elif mat_name.contains("Primary"):
 			tinted.albedo_color = palette.primary
+		if kind in ["GelPool", "Web", "EggSac"]:
+			tinted.emission_enabled = false
+			tinted.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			tinted.albedo_color = Color("9b94b0") if kind != "GelPool" else (
+				Color("242134") if dungeon().theme == "workshop" else Color("44835e"))
+			tinted.roughness = 0.34 if kind == "GelPool" else 0.97
 		if kind.begins_with("Wall") or kind in ["Arch", "Pillar"]:
 			var stone := ShaderMaterial.new()
 			stone.shader = Cutaway

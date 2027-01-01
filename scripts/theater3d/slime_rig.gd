@@ -34,6 +34,10 @@ func _init(opts := {}):
 	blob.radial_segments = 10
 	blob.rings = 5
 	var blob_mesh := Builder._add(body, blob, tint, Vector3(0, 0.24, 0))
+	blob_mesh.material_override.roughness = 0.21
+	blob_mesh.material_override.rim_enabled = true
+	blob_mesh.material_override.rim = 0.34
+	blob_mesh.material_override.rim_tint = 0.76
 	blob_mesh.scale = Vector3(1, 0.72, 1)
 
 	# Base skirt where it meets the ground.
@@ -49,6 +53,15 @@ func _init(opts := {}):
 		Builder._box(body, Vector3(0.05, 0.09, 0.02), Builder.EYES,
 			Vector3(side * 0.11, 0.28, 0.29))
 
+	# Little trapped bubbles cling to the surface through each squash.
+	for spot in [Vector3(-0.182, 0.38, 0.177), Vector3(-0.103, 0.39, 0.228),
+			Vector3(0.182, 0.41, -0.135)]:
+		var foam := SphereMesh.new()
+		foam.radius = 0.029 if spot.x < -0.14 else 0.017
+		foam.height = foam.radius * 2.0
+		foam.radial_segments = 6
+		foam.rings = 3
+		Builder._add(body, foam, tint.lightened(0.63), spot)
 	if king:
 		# A little golden crown, squashing along with the blob.
 		var band := CylinderMesh.new()

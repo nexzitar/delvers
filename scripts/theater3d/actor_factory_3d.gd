@@ -234,13 +234,13 @@ static func hero_opts(equipped: Dictionary) -> Dictionary:
 static func build_enemy(template) -> Node3D:
 	match template.enemy_id:
 		"scrap_sentinel":
-			var sentinel = DelverRig.new(SENTINEL_OPTS)
+			var sentinel = _construct(SENTINEL_OPTS, "guard")
 			sentinel.scale = Vector3.ONE * 1.15
 			return sentinel
 		"cog_thrower":
-			return DelverRig.new(THROWER_OPTS)
+			return _construct(THROWER_OPTS, "thrower")
 		"foreman":
-			var foreman = DelverRig.new(FOREMAN_OPTS)
+			var foreman = _construct(FOREMAN_OPTS, "foreman")
 			foreman.scale = Vector3.ONE * 1.5
 			return foreman
 		"oil_slick":
@@ -311,3 +311,41 @@ static func build_enemy(template) -> Node3D:
 			brood.scale = Vector3.ONE * 2.1
 			return brood
 	return DelverRig.new({})
+
+## Mount a boiler and lens housing on the existing joints, so imported
+## portraits, falls and swings all use the same silhouette.
+static func _construct(opts: Dictionary, kind: String) -> Node3D:
+	var machine := DelverRig.new(opts)
+	var batch = preload("res://scripts/camp/camp_mesh.gd")
+	var brass := Color("c08749")
+	var plate := Color("444350")
+	var up := Vector3.UP
+	var front := Vector3.BACK
+	var mask = batch.new()
+	var lamp = batch.new()
+	mask.pole(-up * 0.137, up * 0.116, 0.19, 0.214, plate, 8)
+	mask.pole(up * 0.11, up * 0.155, 0.234, 0.229, brass, 8)
+	mask.pole(up * 0.155, up * 0.221, 0.205, 0.113, plate, 8)
+	var count := 2 if kind == "guard" else 1
+	for i in count:
+		var pos := Vector3(0.0 if count == 1 else -0.083 + 0.166 * i, 0.021, 0.165)
+		var r := 0.082 if count == 1 else 0.061
+		mask.pole(pos, pos + front * 0.079, r * 1.13, r, brass, 8)
+		lamp.pole(pos + front * 0.078, pos + front * 0.093, r * 0.72, r * 0.63,
+			Color("ffb748") if kind != "thrower" else Color("8efbff"), 8)
+	for i in range(-2,3):
+		var slit := Vector3(i * 0.036, -0.055, 0.181)
+		mask.pole(slit, slit - up * 0.058, 0.011, 0.009, brass, 5)
+	mask.build(machine.head, "Visor")
+	lamp.build(machine.head, "Lenses", true)
+	var boiler = batch.new()
+	var width := 0.143 if kind == "foreman" else 0.097
+	for side in [-1.0, 1.0]:
+		var pipe := Vector3(side * 0.122, 0.083, -0.185)
+		var cap := pipe + up * (0.63 if kind == "foreman" else 0.406)
+		boiler.pole(pipe, cap, width, width * 0.87, plate, 8)
+		for f in [0.0, 0.68, 0.94]:
+			var band := pipe.lerp(cap, f)
+			boiler.pole(band, band + up * 0.034, width * 1.09, width * 1.09, brass, 8)
+	boiler.build(machine.spine, "Boiler")
+	return machine

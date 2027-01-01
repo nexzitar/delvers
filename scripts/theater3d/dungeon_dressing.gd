@@ -34,7 +34,7 @@ func build(stage: Node3D, arena, blocked: Dictionary, theme: String):
 	_random.seed = 20973 + arena.width * 311 + arena.height
 	_palette = theme
 	_stone = {"forest": Color("53594e"), "nest": Color("534758"),
-		"workshop": Color("545054")}.get(theme, Color("53594e"))
+		"workshop": Color("434653")}.get(theme, Color("53594e"))
 	_color = {"forest": Color("ffad4c"), "nest": Color("7de8ff"),
 		"workshop": Color("ff772f")}.get(theme, Color("ffad4c"))
 	var edges := 0
@@ -58,8 +58,7 @@ func build(stage: Node3D, arena, blocked: Dictionary, theme: String):
 				_edge.anchor(anchor)
 				_shade.shade(root + UP * 0.012, tangent * 1.13, out * 0.92, 0.85)
 				var phase: int = tile.x if d.x == 0 else tile.y
-				var lamp := posmod(phase, 6) == 2
-				_border(root, out, tangent, anchor, lamp)
+				_border(root, out, tangent, anchor, posmod(phase, 6))
 				edges += 1
 	_floor.build(stage, "Causeway", false, true)
 	if edges > 0:
@@ -74,7 +73,7 @@ func build(stage: Node3D, arena, blocked: Dictionary, theme: String):
 		var light := _light(stage, _color, 4.2, 1.45)
 		_lights.append(light)
 		_halos.append(Hearth.halo(stage, Vector3.ZERO, 1.55, Color(_color, 0.48)))
-	_key = _light(stage, Color("ffdbab") if theme != "nest" else Color("ffc8ba"), 9.5, 1.45)
+	_key = _light(stage, Color("fed6a3") if theme == "forest" else Color("e2e6ff"), 9.5, 1.45)
 	_rim = _light(stage, Color("7ecbff") if theme != "nest" else Color("c294ff"), 8.0, 1.36)
 
 func _light(stage: Node3D, tint: Color, reach: float, energy: float) -> OmniLight3D:
@@ -92,6 +91,7 @@ func follow(center: Vector3, eye: Vector3, seconds: float):
 	if _detail:
 		_detail.set_shader_parameter("focus", center)
 		_detail.set_shader_parameter("view_axis", view)
+		_detail.set_shader_parameter("drive", fmod(seconds * 0.61, TAU))
 	_key.position = center + view * 1.2 + UP * 2.8 - X * 0.9
 	_rim.position = center - view * 3.0 + UP * 2.45 + X * 0.85
 	if _last.distance_squared_to(center) > 1.0:
@@ -116,14 +116,26 @@ func _pave(p: Vector3, tile: Vector2i):
 	var tone := _stone * (_r(0.90, 1.09) + 0.06 * sin(tile.x * 0.83 + tile.y * 0.91))
 	if _palette == "forest" and _random.randf() < 0.23:
 		tone = tone.lerp(Color("546031"), 0.54)
+	if _palette == "workshop":
+		var metal := Color("967049")
+		for side in [-1.0, 1.0]:
+			var bolt: Vector3 = p + (X * 0.36 + Z * 0.36) * side + UP * 0.008
+			_floor.pole(bolt, bolt + UP * 0.011, 0.038, 0.032, metal, 6)
+		if tile.y % 4 == 1:
+			tone *= 0.75
+			for i in range(-2, 3):
+				var slot := p + X * (0.154 * i) + UP * 0.011
+				var a := slot - Z * 0.295
+				var b := slot + Z * 0.295
+				_floor.quad(a, b, b + X * 0.058, a + X * 0.058, Color("1c1e28"), UP)
 	var outline := PackedVector3Array()
 	for i in 4:
 		var radial := [X, Z, -X, -Z][i] as Vector3
 		var across := radial.cross(UP)
-		var half := _r(0.481, 0.5)
+		var half := 0.492 if _palette == "workshop" else _r(0.481, 0.5)
 		var chip := _r(0.07, 0.28) if _palette != "workshop" else 0.061
 		outline.append(radial * half - across * (half - chip))
-		outline.append(radial * half + across * (half - _r(0.045, 0.145)))
+		outline.append(radial * half + across * (half - (chip if _palette == "workshop" else _r(0.045, 0.145))))
 	var top := p + UP * _r(0.001, 0.007)
 	for i in 8:
 		var a := outline[i]
@@ -148,12 +160,14 @@ func _pave(p: Vector3, tile: Vector2i):
 			_floor.quad(stem, stem + 0.5 * tip + w, stem + tip + UP * 0.016,
 				stem + 0.32 * tip - w, leaf, UP)
 
-func _border(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, lamp: bool):
+func _border(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, phase: int):
 	if _palette == "forest":
 		_wood(p, n, t)
 	elif _palette == "nest":
-		_nest(p, n, t, anchor, lamp)
-	if lamp and _palette != "nest":
+		_nest(p, n, t, anchor, phase == 2)
+	elif _palette == "workshop":
+		_foundry(p, n, t, anchor, phase)
+	if phase == 2 and _palette == "forest":
 		_lantern(p + n * 0.24 + UP * 1.3, n, t, anchor)
 	for i in _random.randi_range(1, 3):
 		var size := _r(0.037, 0.17)
@@ -261,3 +275,46 @@ func _nest(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, beacon: bool):
 					_edge.pole(b, sag, 0.008, 0.007, silk, 3, Color.TRANSPARENT, false)
 			prev = spoke
 	_edge.anchor(anchor)
+
+func _foundry(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, phase: int):
+	var copper := Color("8c5143")
+	var brass := Color("b58451")
+	var iron := Color("36323c")
+	# Long wall runs share a pitch and are clamped at the tile seams.
+	for h in [0.26, 1.68]:
+		var pipe: Vector3 = p + UP * h + n * 0.105
+		_edge.pole(pipe - t * 0.51, pipe + t * 0.51, 0.091, 0.091, copper, 8)
+		_edge.pole(pipe - t * 0.51, pipe - t * 0.433, 0.124, 0.124, brass, 8)
+	var hub := p + UP * 0.97 + n * 0.13
+	if phase == 2:
+		# A bed of hot coals behind the iron slats.
+		_edge.pole(hub - n * 0.25, hub, 0.52, 0.49, iron, 8)
+		_edge.pole(hub, hub + n * 0.04, 0.464, 0.447, copper, 8)
+		_edge.anchor(anchor, 1.7)
+		_edge.pole(hub + n * 0.04, hub + n * 0.056, 0.363, 0.358, Color("ff6616"), 8)
+		_edge.anchor(anchor)
+		for j in range(-2, 3):
+			var bar := hub + UP * (j * 0.132) + n * 0.094
+			var span := t * (0.38 - absf(j) * 0.039)
+			_edge.pole(bar - span, bar + span, 0.039, 0.039, iron, 5)
+		_lamps.append(hub + n * 0.49)
+	elif phase == 4 or phase == 0:
+		_edge.pole(hub - n * 0.21, hub + n * 0.16, 0.114, 0.085, iron, 8, brass)
+		# Negative emission encodes a cardinal shaft axis in the trim shader.
+		var axis := 1.0 if n.x > 0.5 else 2.0 if n.x < -0.5 else 3.0 if n.z > 0.5 else 4.0
+		_edge.anchor(anchor, -axis)
+		for i in 12:
+			var a := TAU * i / 12
+			var spoke := t * cos(a) + UP * sin(a)
+			var next := t * cos(a + TAU / 12) + UP * sin(a + TAU / 12)
+			var end := hub + spoke * 0.441
+			_edge.pole(end, hub + next * 0.441, 0.059, 0.059, copper, 6)
+			if i % 2 == 0:
+				_edge.pole(hub, end, 0.048, 0.035, brass, 5)
+			_edge.pole(end, end + spoke * 0.122, 0.082, 0.073, brass, 4)
+		_edge.anchor(anchor)
+	else:
+		_edge.pole(hub - UP * 0.61, hub + UP * 0.62, 0.077, 0.077, iron, 7)
+		for offset in [-0.49, 0.49]:
+			var band: Vector3 = hub + UP * offset
+			_edge.pole(band, band + UP * 0.099, 0.111, 0.111, brass, 6)
