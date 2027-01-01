@@ -7,6 +7,8 @@ class_name TheaterController3D
 ## DAMAGE event); rig poses are driven continuously from _process.
 
 const Gilt = preload("res://scripts/ui/guild_theme.gd")
+const Dressing = preload("res://scripts/theater3d/dungeon_dressing.gd")
+var _dressing: Dressing
 const Cutaway = preload("res://scripts/theater3d/cutaway.gdshader")
 var _stone: Array[ShaderMaterial] = []
 const TargetArrow3D = preload("res://scripts/theater3d/target_arrow_3d.gd")
@@ -462,6 +464,8 @@ func _play_spawn(event):
 	add_child(rig)
 	rig.position = world_at(event.position)
 	rig.rotation.y = _yaw_of(event.facing)
+	if _dressing:
+		_dressing.ground_actor(rig)
 
 	var badge_row := Node3D.new()
 	rig.add_child(badge_row)
@@ -932,8 +936,12 @@ func _update_camera(delta):
 	var blend = 1.0 - exp(-2.5 * delta)
 	camera.position = camera.position.lerp(goal, blend)
 	camera.look_at(center + Vector3(0, 0.78, 0))
+	if _dressing:
+		_dressing.follow(center, camera.position, _clock)
+	var view := (camera.position - Vector3(center.x, camera.position.y, center.z)).normalized()
 	for stone in _stone:
 		stone.set_shader_parameter("focus", center)
+		stone.set_shader_parameter("view_axis", view)
 
 # --- Presentation helpers -----------------------------------------------
 
@@ -1525,22 +1533,25 @@ func _setup_world(arena):
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8a7450") if workshop \
 		else Color("7a5e6e") if nest else Color("66748e")
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.43
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color("1d160c") if workshop \
 		else Color("1c1218") if nest else Color("131a22")
-	env.fog_density = 0.014 if nest else 0.011
+	env.fog_density = 0.024 if nest else 0.019
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-52, -30, 0)
-	moon.light_energy = 0.9 if nest else 1.0
+	moon.light_energy = 0.66 if nest else 0.70
 	moon.light_color = Color(1.0, 0.8, 0.55) if workshop \
 		else Color(1.0, 0.86, 0.72) if nest else Color(0.82, 0.88, 1.0)
 	moon.shadow_enabled = true
+	moon.shadow_opacity = 0.46
+	moon.directional_shadow_max_distance = 25.0
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(moon)
 
 	var fill := DirectionalLight3D.new()
@@ -1561,7 +1572,7 @@ func _setup_world(arena):
 	ground.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color("241f16") if workshop \
-		else Color("332631") if nest else Color("2c3626")
+		else Color("332631") if nest else Color("172027")
 	mat.roughness = 1.0
 	ground.material_override = mat
 	ground.position = center
@@ -1695,7 +1706,7 @@ func _setup_world(arena):
 	# under the walker - the descent reads in the floor itself.
 	if not arena.heights.is_empty():
 		var floor_mat := StandardMaterial3D.new()
-		floor_mat.albedo_color = Color("373b34") if dressing else Color("3a3e37")
+		floor_mat.albedo_color = Color("373b34") if dressing else Color("1f2529")
 		floor_mat.roughness = 1.0
 		var raised: Array[Vector2i] = []
 		var blocked_lookup := {}
@@ -1784,6 +1795,9 @@ func _setup_world(arena):
 		mesh.position += center + Vector3(7.5 * cos(a), 0, 4.6 * sin(a))
 		add_child(mesh)
 
+	if not dressing:
+		_dressing = Dressing.new()
+		_dressing.build(self, arena, blocked_set, dungeon().theme)
 	_setup_stems()
 	var beds := {"forest": "darkwood", "nest": "spider_nest",
 		"workshop": "sunken_workshop"}

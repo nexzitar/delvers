@@ -1,0 +1,210 @@
+extends RefCounted
+
+## All positions derive from the finished arena. This owns a visual random
+## stream, never the encounter or reward generator.
+const Batch = preload("res://scripts/camp/camp_mesh.gd")
+const Hearth = preload("res://scripts/camp/hearth.gd")
+const Cutaway = preload("res://scripts/theater3d/cutaway.gdshader")
+const UP := Vector3.UP
+const X := Vector3.RIGHT
+const Z := Vector3.BACK
+
+class WallDetail extends "res://scripts/camp/camp_mesh.gd":
+	# World-space anchor for folding each ornament with its own wall.
+	func anchor(p: Vector3, emission := 0.0):
+		_surface.set_uv(Vector2(p.x, p.z))
+		_surface.set_uv2(Vector2(p.y, emission))
+
+var _random := RandomNumberGenerator.new()
+var _floor := Batch.new()
+var _shade := Batch.new()
+var _edge := WallDetail.new()
+var _palette: String
+var _lamps: Array[Vector3] = []
+var _lights: Array[OmniLight3D] = []
+var _halos: Array[MeshInstance3D] = []
+var _last := Vector3.INF
+var _color: Color
+var _stone: Color
+var _detail: ShaderMaterial
+var _rim: OmniLight3D
+var _key: OmniLight3D
+
+func build(stage: Node3D, arena, blocked: Dictionary, theme: String):
+	_random.seed = 20973 + arena.width * 311 + arena.height
+	_palette = theme
+	_stone = {"forest": Color("53594e"), "nest": Color("534758"),
+		"workshop": Color("545054")}.get(theme, Color("53594e"))
+	_color = {"forest": Color("ffad4c"), "nest": Color("7de8ff"),
+		"workshop": Color("ff772f")}.get(theme, Color("ffad4c"))
+	var edges := 0
+	for x in arena.width:
+		for y in arena.height:
+			var tile := Vector2i(x, y)
+			if blocked.has(tile):
+				continue
+			var p: Vector3 = stage.world_at((Vector2(tile) + Vector2.ONE * 0.5) * arena.tile_size)
+			# The small risers at the foot of a ramp have a minimum thickness.
+			if p.y > 0.011:
+				p.y = maxf(0.05, p.y)
+			_pave(p + UP * 0.007, tile)
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if not blocked.has(tile + d):
+					continue
+				var out := -Vector3(d.x, 0, d.y)
+				var tangent := UP.cross(out)
+				var root := p - out * 0.5
+				var anchor: Vector3 = stage.world_at((Vector2(tile + d) + Vector2.ONE * 0.5) * arena.tile_size)
+				_edge.anchor(anchor)
+				_shade.shade(root + UP * 0.012, tangent * 1.13, out * 0.92, 0.85)
+				var phase: int = tile.x if d.x == 0 else tile.y
+				var lamp := posmod(phase, 6) == 2
+				_border(root, out, tangent, anchor, lamp)
+				edges += 1
+	_floor.build(stage, "Causeway", false, true)
+	if edges > 0:
+		_shade.build_shadows(stage)
+		_detail = ShaderMaterial.new()
+		_detail.shader = Cutaway
+		_detail.set_shader_parameter("ornament", true)
+		var detail := _edge.build(stage, "Border")
+		detail.material_override = _detail
+	# Only the nearest sconces need a live light. Pool them for the walk.
+	for i in mini(3, _lamps.size()):
+		var light := _light(stage, _color, 4.2, 1.45)
+		_lights.append(light)
+		_halos.append(Hearth.halo(stage, Vector3.ZERO, 1.55, Color(_color, 0.48)))
+	_key = _light(stage, Color("ffdbab") if theme != "nest" else Color("ffc8ba"), 9.5, 1.45)
+	_rim = _light(stage, Color("7ecbff") if theme != "nest" else Color("c294ff"), 8.0, 1.36)
+
+func _light(stage: Node3D, tint: Color, reach: float, energy: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_color = tint
+	light.light_energy = energy
+	light.omni_range = reach
+	light.omni_attenuation = 1.1
+	light.light_specular = 0.3
+	stage.add_child(light)
+	return light
+
+func follow(center: Vector3, eye: Vector3, seconds: float):
+	var view := Vector3(eye.x - center.x, 0.0, eye.z - center.z).normalized()
+	if _detail:
+		_detail.set_shader_parameter("focus", center)
+		_detail.set_shader_parameter("view_axis", view)
+	_key.position = center + view * 1.2 + UP * 2.8 - X * 0.9
+	_rim.position = center - view * 3.0 + UP * 2.45 + X * 0.85
+	if _last.distance_squared_to(center) > 1.0:
+		_last = center
+		_lamps.sort_custom(func(a, b): return a.distance_squared_to(center) < b.distance_squared_to(center))
+	for i in _lights.size():
+		var p := _lamps[i]
+		var front := view.dot(p - center)
+		var fade := 1.0 - smoothstep(-0.55, 0.95, front)
+		var shimmer := 1.0 + 0.073 * sin(seconds * 7.4 + p.x) + 0.049 * sin(seconds * 17.3 + p.z)
+		var attenuation := 1.0 - smoothstep(5.0, 9.5, p.distance_to(center))
+		_lights[i].position = p + UP * 0.06
+		_lights[i].light_energy = 2.25 * fade * shimmer * attenuation
+		_halos[i].position = p
+		_halos[i].visible = fade > 0.5
+		_halos[i].scale = Vector3.ONE * maxf(0.001, fade * attenuation * shimmer)
+
+func _r(a: float, b: float) -> float:
+	return _random.randf_range(a, b)
+
+func _pave(p: Vector3, tile: Vector2i):
+	var tone := _stone * (_r(0.90, 1.09) + 0.06 * sin(tile.x * 0.83 + tile.y * 0.91))
+	if _palette == "forest" and _random.randf() < 0.23:
+		tone = tone.lerp(Color("546031"), 0.54)
+	var outline := PackedVector3Array()
+	for i in 4:
+		var radial := [X, Z, -X, -Z][i] as Vector3
+		var across := radial.cross(UP)
+		var half := _r(0.481, 0.5)
+		var chip := _r(0.07, 0.28) if _palette != "workshop" else 0.061
+		outline.append(radial * half - across * (half - chip))
+		outline.append(radial * half + across * (half - _r(0.045, 0.145)))
+	var top := p + UP * _r(0.001, 0.007)
+	for i in 8:
+		var a := outline[i]
+		var b := outline[(i + 1) % 8]
+		_floor.tri(top, p + a * 0.943, p + b * 0.943, tone * _r(0.97, 1.03), UP)
+		_floor.quad(p + a * 0.943, p + b * 0.943, p + b - UP * 0.006, p + a - UP * 0.006,
+			tone * (1.14 if (a + b).x < -0.3 else 0.76), UP)
+	# Small fissures stop short of the far edge.
+	if _random.randf() < 0.21 and _palette != "workshop":
+		var start := outline[_random.randi_range(0, 7)]
+		var mid := start * 0.57 + X * _r(-0.13, 0.13)
+		var v := (start - mid).cross(UP).normalized() * 0.017
+		var h := p + UP * 0.009
+		_floor.tri(h + start, h + mid + v, h + mid - v, tone * 0.56, UP)
+		_floor.tri(h + mid + v, h + mid - v, h + mid * 0.32 + Z * 0.09, tone * 0.55, UP)
+	if _palette == "forest" and _random.randf() < 0.32:
+		for j in _random.randi_range(1, 4):
+			var stem := p + Vector3(_r(-0.38, 0.38), 0.013, _r(-0.38, 0.38))
+			var tip := X.rotated(UP, _r(0, TAU)) * _r(0.07, 0.21)
+			var w := tip.cross(UP) * 0.32
+			var leaf: Color = [Color("b86931"), Color("918039"), Color("cf9036")][j % 3]
+			_floor.quad(stem, stem + 0.5 * tip + w, stem + tip + UP * 0.016,
+				stem + 0.32 * tip - w, leaf, UP)
+
+func _border(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3, lamp: bool):
+	if _palette == "forest":
+		_wood(p, n, t)
+	if lamp:
+		_lantern(p + n * 0.24 + UP * 1.3, n, t, anchor)
+	for i in _random.randi_range(1, 3):
+		var size := _r(0.037, 0.17)
+		_edge.stone(p + n * _r(0.1, 0.46) + t * _r(-0.47, 0.47),
+			Vector3(1, 0.88, 1.21) * size, _stone * _r(0.68, 1.36), _r(0.0, 3.1))
+
+func _lantern(p: Vector3, n: Vector3, t: Vector3, anchor: Vector3):
+	var bronze := Color("a46c36")
+	var iron := Color("35242b")
+	_edge.pole(p - n * 0.34, p, 0.1, 0.07, iron, 5)
+	for h in [-1, 1]:
+		_edge.pole(p + UP * 0.15 * h, p + UP * 0.26 * h, 0.19, 0.07, bronze, 6)
+		_edge.pole(p + t * h * 0.125, p + t * h * 0.125 + UP * 0.18, 0.015, 0.018, iron, 4)
+	_edge.anchor(anchor, 1.9)
+	_edge.pole(p - UP * 0.16, p + UP * 0.16, 0.119, 0.14, Color("ffbc51"), 6)
+	_edge.anchor(anchor)
+	_lamps.append(p + n * 0.2)
+
+func _wood(p: Vector3, n: Vector3, t: Vector3):
+	var moss := Color("52723e")
+	# Broken mats of moss and hanging, forked vines.
+	var crown := p + UP * 1.95 - n * 0.14
+	for j in 3:
+		_edge.stone(crown + t * (j - 1) * 0.34 + UP * _r(-0.09, 0.04),
+			Vector3(_r(0.28, 0.47), _r(0.18, 0.4), _r(0.31, 0.49)), moss * _r(0.69, 1.07), _r(0, PI))
+	var a := crown + n * 0.29 + t * _r(-0.49, 0.49)
+	for j in _random.randi_range(2, 9):
+		var b := a - UP * 0.128 + t * _r(-0.082, 0.077)
+		_edge.pole(a, b, 0.023, 0.014, Color("454221"), 4, Color.TRANSPARENT, false)
+		var side := t * (0.12 if j % 2 == 0 else -0.12)
+		_edge.quad(a, a + side, b + side * 1.34 - UP * 0.051, b + n * 0.021, moss * _r(0.81, 1.62), n)
+		a = b
+	var base := p + n * 0.18 + t * _r(-0.36, 0.39)
+	# Roots drape the lowest courses and reach out into the path.
+	if _random.randf() < 0.155:
+		var fork := base + UP * 0.29
+		_edge.pole(fork, fork + UP * 0.97 - n * 0.29, 0.135, 0.18, Color("533329"), 6)
+		for sign_x in [-1, 1]:
+			var knee: Vector3 = base + t * 0.32 * sign_x + n * 0.23 + UP * 0.058
+			_edge.pole(fork, knee, 0.11, 0.061, Color("644730"), 6)
+			_edge.pole(knee, knee + n * 0.35 + t * 0.25 * sign_x - UP * 0.05, 0.065, 0.006, Color("673e2e"), 5)
+	for j in 11:
+		var axis := n.rotated(UP, _r(-1.9, 1.9))
+		var tip := base + axis * _r(0.14, 0.52) + UP * _r(0.11, 0.57)
+		var knee := base.lerp(tip, 0.56) + UP * 0.085
+		var side := axis.cross(UP) * _r(0.025, 0.074)
+		var tint := Color("709544") * _r(0.65, 1.27)
+		_edge.tri(base, knee - side, tip, tint.darkened(0.24), UP)
+		_edge.tri(base, knee + side, tip, tint, UP)
+
+func ground_actor(rig: Node3D):
+	var contact := Batch.new()
+	var p := UP * 0.023
+	contact.shade(p, X * 0.53, Z * 0.44, 0.62)
+	contact.shade(p + UP * 0.001 + Z * 0.1, X * 0.29, Z * 0.35, 0.54)
+	contact.build_shadows(rig)
